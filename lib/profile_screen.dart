@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -46,6 +47,119 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _setOrChangePinDialog({required bool isChanging}) {
+    final pin1Ctrl = TextEditingController();
+    final pin2Ctrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(isChanging ? 'Change 4-Digit PIN' : 'Set 4-Digit App Lock PIN'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: pin1Ctrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'নতুন ৪ সংখ্যার PIN দিন', counterText: ''),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: pin2Ctrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'আবার PIN লিখে Confirm করুন', counterText: ''),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFE2C55), foregroundColor: Colors.white),
+            onPressed: () async {
+              String p1 = pin1Ctrl.text.trim();
+              String p2 = pin2Ctrl.text.trim();
+              if (p1.length != 4 || int.tryParse(p1) == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('অবশ্যই ৪ সংখ্যার নম্বর দিন!')),
+                );
+                return;
+              }
+              if (p1 != p2) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('দুটি PIN মিলছে না! আবার চেষ্টা করুন')),
+                );
+                return;
+              }
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('app_lock_pin', p1);
+              await prefs.setBool('app_lock_enabled', true);
+              if (mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('App Lock চালু হয়েছে (ON)!')),
+                );
+              }
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openAppLockSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    bool isEnabled = prefs.getBool('app_lock_enabled') ?? false;
+    String savedPin = prefs.getString('app_lock_pin') ?? '';
+
+    if (savedPin.isEmpty) {
+      _setOrChangePinDialog(isChanging: false);
+      return;
+    }
+
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('App Lock Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Divider(),
+              SwitchListTile(
+                activeColor: const Color(0xFFFE2C55),
+                secondary: const Icon(Icons.lock_outline, color: Color(0xFFFE2C55)),
+                title: const Text('App Lock (ON / OFF)', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(isEnabled ? 'অ্যাপ লক চালু আছে' : 'অ্যাপ লক বন্ধ আছে'),
+                value: isEnabled,
+                onChanged: (val) async {
+                  await prefs.setBool('app_lock_enabled', val);
+                  setModalState(() => isEnabled = val);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.pin, color: Colors.blue),
+                title: const Text('Change Number PIN', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: const Text('৪ সংখ্যার লক পিন পরিবর্তন করুন'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _setOrChangePinDialog(isChanging: true);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openSettingsMenu() {
     showModalBottomSheet(
       context: context,
@@ -57,6 +171,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             const Text('Settings & Privacy', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const Divider(),
+            ListTile(
+              leading: const Icon(Icons.lock, color: Color(0xFFFE2C55)),
+              title: const Text('App Lock', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('৪ সংখ্যার PIN লক সেট, পরিবর্তন বা বন্ধ করুন'),
+              onTap: () {
+                Navigator.pop(context);
+                _openAppLockSettings();
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.lock_reset),
               title: const Text('Change Password'),
@@ -128,55 +251,3 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Column(
                         children: [
                           Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                          const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        ],
-                      ),
-                      const SizedBox(width: 32),
-                      Column(
-                        children: [
-                          Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                          const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey.shade200,
-                          foregroundColor: Colors.black,
-                          elevation: 0,
-                        ),
-                        onPressed: () => _editProfileDialog(name, bio),
-                        child: const Text('Edit Profile'),
-                      ),
-                      const SizedBox(width: 10),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey.shade200,
-                          foregroundColor: Colors.black,
-                          elevation: 0,
-                        ),
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Profile link copied: tokchat.app/$username')),
-                          );
-                        },
-                        child: const Text('Share Profile'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
