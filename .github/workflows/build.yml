@@ -8,18 +8,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+
       - name: Generate fresh Android project
         run: |
           mkdir -p /tmp/backup
           cp android/app/google-services.json /tmp/backup/ || true
-          cp android/app/src/main/AndroidManifest.xml /tmp/backup/ || true
-          find android/app/src/main/kotlin -name "MainActivity.kt" -exec cp {} /tmp/backup/ \; || true
           rm -rf android
           flutter create --platforms=android --org com.sabbir .
           cp /tmp/backup/google-services.json android/app/ || true
-          cp /tmp/backup/AndroidManifest.xml android/app/src/main/ || true
-          find android/app/src/main/kotlin -name "MainActivity.kt" -exec cp /tmp/backup/MainActivity.kt {} \; || true
-      - name: Configure App Icon & Firebase
+
+      - name: Configure App Icon, SDK, Permissions & Firebase
         run: |
           flutter pub add flutter_launcher_icons --dev
           cat << 'EOF' > flutter_launcher_icons.yaml
@@ -29,18 +27,28 @@ jobs:
           EOF
           flutter pub get
           dart run flutter_launcher_icons || true
+
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle.kts
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle.kts
+            sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts
+          elif [ -f "android/app/build.gradle" ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/g' android/app/build.gradle
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle
+            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle
+          fi
+
           if [ -f "android/settings.gradle.kts" ]; then
             sed -i 's/id("com.android.application")/id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")/' android/settings.gradle.kts
           elif [ -f "android/settings.gradle" ]; then
-            sed -i 's/id "com.android.application"/id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application"/' android/settings.gradle
+            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/settings.gradle
           fi
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts
-          elif [ -f "android/app/build.gradle" ]; then
-            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle
-          fi
+
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-tree-shake-icons
+
       - uses: actions/upload-artifact@v4
         with:
           name: tokchat-apk
