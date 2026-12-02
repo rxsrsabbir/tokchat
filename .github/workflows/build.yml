@@ -29,12 +29,15 @@ jobs:
           EOF
           flutter pub get
           dart run flutter_launcher_icons || true
-          if ! grep -q "google-services" android/settings.gradle* android/build.gradle* ; then
-            sed -i 's/id "com.android.application"/id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application"/' android/settings.gradle || android/settings.gradle.kts || true
+          if [ -f "android/settings.gradle.kts" ]; then
+            sed -i 's/id("com.android.application")/id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")/' android/settings.gradle.kts
+          elif [ -f "android/settings.gradle" ]; then
+            sed -i 's/id "com.android.application"/id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application"/' android/settings.gradle
           fi
-          if ! grep -q "com.google.gms.google-services" android/app/build.gradle* ; then
-            sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
-            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
+          if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts
+          elif [ -f "android/app/build.gradle" ]; then
+            sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle
           fi
       - name: Build APK
         run: flutter build apk --release
