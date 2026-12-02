@@ -15,7 +15,7 @@ jobs:
           cp android/app/src/main/AndroidManifest.xml /tmp/backup/ || true
           find android/app/src/main/kotlin -name "MainActivity.kt" -exec cp {} /tmp/backup/ \; || true
           rm -rf android
-          flutter create --platforms=android --org com.example .
+          flutter create --platforms=android --org com.sabbir .
           cp /tmp/backup/google-services.json android/app/ || true
           cp /tmp/backup/AndroidManifest.xml android/app/src/main/ || true
           find android/app/src/main/kotlin -name "MainActivity.kt" -exec cp /tmp/backup/MainActivity.kt {} \; || true
