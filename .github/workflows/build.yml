@@ -24,7 +24,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Configure Gradle & SDK
+      - name: Configure Gradle, Firebase & SDK
         run: |
           mkdir -p /tmp/backup
           [ -f android/app/google-services.json ] && cp android/app/google-services.json /tmp/backup/
@@ -37,29 +37,45 @@ jobs:
           [ -f /tmp/backup/AndroidManifest.xml ] && cp /tmp/backup/AndroidManifest.xml android/app/src/main/
           [ -f /tmp/backup/ic_launcher.png ] && cp /tmp/backup/ic_launcher.png .
 
-          PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
-          sed -i "s/com.example.tokchat/$PKG/g" android/app/build.gradle*
-          sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle*
-          sed -i 's/minSdk = .*/minSdk = 24/g' android/app/build.gradle*
-          sed -i 's/targetSdk = .*/targetSdk = 35/g' android/app/build.gradle*
+          python3 - << 'EOF'
+          import json, os, re
 
-          echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
+          with open("android/app/google-services.json", "r") as f:
+              pkg = json.load(f)["client"][0]["client_info"]["android_client_info"]["package_name"]
+          print("Package:", pkg)
 
-          cat << 'EOF' >> android/build.gradle.kts
+          with open("android/app/build.gradle.kts", "r") as f:
+              app_gradle = f.read()
 
-          gradle.beforeProject {
-              extensions.findByType<com.android.build.api.dsl.LibraryExtension>()?.apply {
-                  compileSdk = 36
-              }
-          }
+          app_gradle = re.sub(r'namespace\s*=\s*"[^"]+"', f'namespace = "{pkg}"', app_gradle)
+          app_gradle = re.sub(r'applicationId\s*=\s*"[^"]+"', f'applicationId = "{pkg}"', app_gradle)
+          app_gradle = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 36', app_gradle)
+          app_gradle = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 24', app_gradle)
+          app_gradle = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 35', app_gradle)
+
+          if "com.google.gms.google-services" not in app_gradle:
+              app_gradle = app_gradle.replace(
+                  'id("com.android.application")',
+                  'id("com.android.application")\n    id("com.google.gms.google-services")'
+              )
+
+          with open("android/app/build.gradle.kts", "w") as f:
+              f.write(app_gradle)
+
+          with open("android/settings.gradle.kts", "r") as f:
+              settings = f.read()
+
+          if "com.google.gms.google-services" not in settings:
+              settings = settings.replace(
+                  'id("com.android.application")',
+                  'id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")'
+              )
+
+          with open("android/settings.gradle.kts", "w") as f:
+              f.write(settings)
           EOF
 
-      - name: Add Google Services Plugin
-        run: |
-          if [ -f android/settings.gradle.kts ]; then
-            sed -i 's/id("com.android.application") version/id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application") version/' android/settings.gradle.kts
-            sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts
-          fi
+          echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
 
       - name: Build APK
         run: |
