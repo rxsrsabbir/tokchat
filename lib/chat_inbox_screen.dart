@@ -262,3 +262,207 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                 ),
               ),
         actions: [
+          IconButton(
+            icon: Icon(isSearching ? Icons.close : Icons.search, color: Colors.black),
+            onPressed: () {
+              setState(() {
+                isSearching = !isSearching;
+                if (!isSearching) _searchController.clear();
+              });
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+            builder: (context, snapshot) {
+              String myName = 'User';
+              if (snapshot.hasData && snapshot.data!.exists) {
+                final data = snapshot.data!.data() as Map<String, dynamic>;
+                myName = data['name'] ?? 'User';
+                if (data['note'] != null) myNoteText = data['note'];
+              }
+              return SizedBox(
+                height: 115,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  children: [
+                    GestureDetector(
+                      onTap: _editNoteDialog,
+                      onLongPress: () => _openCreateStoryOptions(myName),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 16),
+                        child: Column(
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: Color(0xFFFFF0F3),
+                                  child: Icon(Icons.person, size: 32, color: Color(0xFFFE2C55)),
+                                ),
+                                Positioned(
+                                  top: -8,
+                                  left: -4,
+                                  right: -4,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(10),
+                                      boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                                    ),
+                                    child: Text(
+                                      myNoteText,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 10, color: Colors.black87),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: GestureDetector(
+                                    onTap: () => _openCreateStoryOptions(myName),
+                                    child: const CircleAvatar(
+                                      radius: 11,
+                                      backgroundColor: Color(0xFFFE2C55),
+                                      child: Icon(Icons.add, size: 15, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            const Text('Your Story', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance.collection('stories').snapshots(),
+                      builder: (context, storySnap) {
+                        if (!storySnap.hasData) return const SizedBox.shrink();
+                        return Row(
+                          children: storySnap.data!.docs.map((doc) {
+                            final s = doc.data() as Map<String, dynamic>;
+                            final uName = s['userName'] ?? 'User';
+                            final sText = s['text'] ?? '';
+                            return GestureDetector(
+                              onTap: () => _viewStory(uName, sText),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 16),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(2.5),
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(colors: [Color(0xFFFE2C55), Color(0xFF25F4EE)]),
+                                      ),
+                                      child: const CircleAvatar(
+                                        radius: 28,
+                                        backgroundColor: Colors.white,
+                                        child: Icon(Icons.person, color: Colors.black87),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      width: 64,
+                                      child: Text(uName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance.collection('users').snapshots(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
+                }
+                final query = _searchController.text.trim().toLowerCase();
+                final users = snapshot.data!.docs.where((doc) {
+                  if (doc.id == currentUid) return false;
+                  if (query.isEmpty) return true;
+                  final data = doc.data() as Map<String, dynamic>;
+                  final name = (data['name'] ?? '').toString().toLowerCase();
+                  final username = (data['username'] ?? '').toString().toLowerCase();
+                  return name.contains(query) || username.contains(query);
+                }).toList();
+
+                if (users.isEmpty) {
+                  return const Center(child: Text('কোনো ইউজার পাওয়া যায়নি', style: TextStyle(color: Colors.grey)));
+                }
+
+                return ListView.builder(
+                  itemCount: users.length,
+                  itemBuilder: (context, index) {
+                    final uDoc = users[index];
+                    final uData = uDoc.data() as Map<String, dynamic>;
+                    final peerId = uDoc.id;
+                    final peerName = uData['name'] ?? 'TokChat User';
+                    final peerUsername = uData['username'] ?? '@user';
+                    final isActive = uData['isActive'] ?? false;
+
+                    return ListTile(
+                      leading: Stack(
+                        children: [
+                          const CircleAvatar(
+                            radius: 25,
+                            backgroundColor: Color(0xFFFFF0F3),
+                            child: Icon(Icons.person, color: Color(0xFFFE2C55)),
+                          ),
+                          if (isActive)
+                            Positioned(
+                              bottom: 1,
+                              right: 1,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: Colors.green,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      title: Text(peerName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text(peerUsername, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          _instantRoute(ChatRoomScreen(peerId: peerId, peerName: peerName)),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
