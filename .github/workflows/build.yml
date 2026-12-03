@@ -24,10 +24,10 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK 35
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Backup existing Android config & icons
         run: |
@@ -45,7 +45,7 @@ jobs:
           if [ -f /tmp/backup/AndroidManifest.xml ]; then cp /tmp/backup/AndroidManifest.xml android/app/src/main/; fi
           if [ -f /tmp/backup/ic_launcher.png ]; then cp /tmp/backup/ic_launcher.png .; fi
 
-      - name: Fix MainActivity Package & Gradle SDK 37
+      - name: Fix MainActivity Package & Gradle SDK 35
         run: |
           python3 - << 'EOF'
           import json, os, shutil, glob, re
@@ -79,8 +79,8 @@ jobs:
                       content = f.read()
                   content = re.sub(r'namespace\s*=?\s*"[^"]+"', f'namespace = "{pkg}"', content)
                   content = re.sub(r'applicationId\s*=?\s*"[^"]+"', f'applicationId = "{pkg}"', content)
-                  content = re.sub(r'compileSdk\s*=?\s*[^\n]+', 'compileSdk = 37', content)
-                  content = re.sub(r'targetSdk\s*=?\s*[^\n]+', 'targetSdk = 36', content)
+                  content = re.sub(r'compileSdk\s*=?\s*[^\n]+', 'compileSdk = 35', content)
+                  content = re.sub(r'targetSdk\s*=?\s*[^\n]+', 'targetSdk = 35', content)
                   content = re.sub(r'minSdk\s*=?\s*[^\n]+', 'minSdk = 24', content)
                   if "google-services" not in content:
                       if path.endswith(".kts"):
