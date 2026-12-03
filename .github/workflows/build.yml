@@ -24,7 +24,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Configure Gradle, Firebase & Logo
+      - name: Configure Gradle, Firebase & MainActivity
         run: |
           mkdir -p /tmp/backup
           [ -f android/app/google-services.json ] && cp android/app/google-services.json /tmp/backup/
@@ -32,14 +32,14 @@ jobs:
           [ -f ic_launcher.png ] && cp ic_launcher.png /tmp/backup/
 
           rm -rf android
-          flutter create --platforms=android .
+          flutter create --org com.sabbir --platforms=android .
 
           [ -f /tmp/backup/google-services.json ] && cp /tmp/backup/google-services.json android/app/
           [ -f /tmp/backup/AndroidManifest.xml ] && cp /tmp/backup/AndroidManifest.xml android/app/src/main/
           [ -f /tmp/backup/ic_launcher.png ] && cp /tmp/backup/ic_launcher.png .
 
           python3 - << 'EOF'
-          import json, re
+          import json, os, re
 
           with open("android/app/google-services.json", "r") as f:
               pkg = json.load(f)["client"][0]["client_info"]["android_client_info"]["package_name"]
@@ -77,6 +77,12 @@ jobs:
 
           with open("android/settings.gradle.kts", "w") as f:
               f.write(settings)
+
+          pkg_path = pkg.replace(".", "/")
+          kt_dir = f"android/app/src/main/kotlin/{pkg_path}"
+          os.makedirs(kt_dir, exist_ok=True)
+          with open(f"{kt_dir}/MainActivity.kt", "w") as f:
+              f.write(f"package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n")
           EOF
 
           echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
