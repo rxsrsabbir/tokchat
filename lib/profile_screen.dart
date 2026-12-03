@@ -544,3 +544,99 @@ class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
     );
   }
 }
+class TikTokBlockedAccountsPage extends StatelessWidget {
+  const TikTokBlockedAccountsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: const Text('Blocked accounts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+      ),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+        builder: (context, snap) {
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
+          }
+          final data = snap.data!.data() as Map<String, dynamic>? ?? {};
+          final List blockedIds = data['blockedUsers'] ?? [];
+
+          if (blockedIds.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.block_flipped, size: 54, color: Colors.grey),
+                  SizedBox(height: 12),
+                  Text('No blocked accounts', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey)),
+                  SizedBox(height: 4),
+                  Text('আপনি এখনো কাউকে ব্লক করেননি', style: TextStyle(fontSize: 13, color: Colors.grey)),
+                ],
+              ),
+            );
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: blockedIds.length,
+            separatorBuilder: (_, __) => const Divider(height: 1, indent: 76),
+            itemBuilder: (context, index) {
+              final blockedUid = blockedIds[index].toString();
+              return FutureBuilder<DocumentSnapshot>(
+                future: FirebaseFirestore.instance.collection('users').doc(blockedUid).get(),
+                builder: (context, uSnap) {
+                  final uData = uSnap.data?.data() as Map<String, dynamic>? ?? {};
+                  final bName = uData['name'] ?? 'TokChat User';
+                  final bUsername = uData['username'] ?? '@user';
+                  final bPhoto = uData['photoUrl'] ?? '';
+
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    leading: CircleAvatar(
+                      radius: 24,
+                      backgroundColor: const Color(0xFFFFF0F3),
+                      backgroundImage: bPhoto.isNotEmpty ? CachedNetworkImageProvider(bPhoto) : null,
+                      child: bPhoto.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55)) : null,
+                    ),
+                    title: Text(bName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    subtitle: Text(bUsername, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    trailing: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () async {
+                        await FirebaseFirestore.instance.collection('users').doc(currentUid).update({
+                          'blockedUsers': FieldValue.arrayRemove([blockedUid]),
+                        });
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Unblocked $bName'), duration: const Duration(seconds: 1)),
+                          );
+                        }
+                      },
+                      child: Text(
+                        'Unblock',
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
