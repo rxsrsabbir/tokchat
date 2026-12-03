@@ -24,11 +24,6 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Install Android SDK 37
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-
       - name: Backup existing Android config
         run: |
           mkdir -p /tmp/backup
@@ -45,15 +40,16 @@ jobs:
           if [ -f /tmp/backup/AndroidManifest.xml ]; then cp /tmp/backup/AndroidManifest.xml android/app/src/main/; fi
           if [ -f /tmp/backup/ic_launcher.png ]; then cp /tmp/backup/ic_launcher.png .; fi
 
-      - name: Set Android SDK 36 in build.gradle
+      - name: Configure Android SDK 36 and minSdk 24
         run: |
           python3 -c '
           import glob, re
           for path in glob.glob("android/app/build.gradle*"):
               with open(path, "r") as f:
                   content = f.read()
-              content = re.sub(r"compileSdk\s*=?\s*\d+", "compileSdk = 36", content)
-              content = re.sub(r"targetSdk\s*=?\s*\d+", "targetSdk = 36", content)
+              content = re.sub(r"compileSdk\s*=?\s*[^\n]+", "compileSdk = 36", content)
+              content = re.sub(r"targetSdk\s*=?\s*[^\n]+", "targetSdk = 36", content)
+              content = re.sub(r"minSdk\s*=?\s*[^\n]+", "minSdk = 24", content)
               with open(path, "w") as f:
                   f.write(content)
               print("Updated:", path)
