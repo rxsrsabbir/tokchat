@@ -1,43 +1,69 @@
+
 name: Build TokChat APK
-on: [workflow_dispatch]
+
+on:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
 
-      - name: Generate fresh Android project
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android Project
         run: |
           mkdir -p /tmp/backup
           cp android/app/google-services.json /tmp/backup/ || true
-          rm -rf android
+
           flutter create --platforms=android --org com.sabbir .
+
           cp /tmp/backup/google-services.json android/app/ || true
 
-      - name: Configure App Icon, SDK, Permissions & Firebase
+      - name: Configure Gradle
         run: |
-          flutter pub add flutter_launcher_icons --dev
-          cat << 'EOF' > flutter_launcher_icons.yaml
-          flutter_launcher_icons:
-            android: true
-            image_path: "ic_launcher.png"
+          cat > android/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              val flutterSdkPath = run {
+                  val properties = java.util.Properties()
+                  file("local.properties").inputStream().use {
+                      properties.load(it)
+                  }
+                  properties.getProperty("flutter.sdk")
+                      ?: error("Flutter SDK not found")
+              }
+
+              includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          plugins {
+              id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+              id("com.android.application") version "8.9.1" apply false
+              id("org.jetbrains.kotlin.android") version "2.1.0" apply false
+              id("com.google.gms.google-services") version "4.4.2" apply false
+          }
+
+          include(":app")
           EOF
-          flutter pub get
-          dart run flutter_launcher_icons || true
 
-          if [ -f "android/settings.gradle.kts" ]; then
-            sed -i 's/id("com.android.application")/id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")/' android/settings.gradle.kts
-          elif [ -f "android/settings.gradle" ]; then
-            sed -i 's/id "com.android.application"/id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application"/' android/settings.gradle
-          fi
+          sed -i 's#distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
 
-          cat << 'EOF' > android/app/build.gradle.kts
+          cat > android/app/build.gradle.kts <<'EOF'
           plugins {
               id("com.android.application")
-              id("kotlin-android")
+              id("org.jetbrains.kotlin.android")
               id("dev.flutter.flutter-gradle-plugin")
               id("com.google.gms.google-services")
           }
@@ -45,16 +71,6 @@ jobs:
           android {
               namespace = "com.sabbir.tokchat"
               compileSdk = 36
-              ndkVersion = flutter.ndkVersion
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = JavaVersion.VERSION_17.toString()
-              }
 
               defaultConfig {
                   applicationId = "com.sabbir.tokchat"
@@ -62,6 +78,15 @@ jobs:
                   targetSdk = 35
                   versionCode = flutter.versionCode
                   versionName = flutter.versionName
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
               }
 
               buildTypes {
@@ -76,14 +101,16 @@ jobs:
           }
           EOF
 
-          rm -f android/app/build.gradle
-
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+
+      - name: Install Dependencies
+        run: flutter pub get
 
       - name: Build APK
         run: flutter build apk --release --no-tree-shake-icons
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: tokchat-apk
           path: build/app/outputs/flutter-apk/app-release.apk
