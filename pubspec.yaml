@@ -19,11 +19,37 @@ dependencies:
   record: ^6.2.0
   audioplayers: ^6.1.0
   shared_preferences: ^2.3.2
+  cached_network_image: ^3.4.1
+  intl: ^0.19.0
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.4
+  gal: ^2.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "ic_launcher.png"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "ic_launcher.png"
+
+flutter_native_splash:
+  color: "#000000"
+  image: "ic_launcher.png"
+  color_dark: "#000000"
+  image_dark: "ic_launcher.png"
+  android_12:
+    image: "ic_launcher.png"
+    icon_background_color: "#000000"
+  fullscreen: true
 
 flutter:
   uses-material-design: true
+  assets:
+    - ic_launcher.png
