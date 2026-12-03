@@ -251,3 +251,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Column(
                         children: [
                           Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                          const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                        ],
+                      ),
+                      const SizedBox(width: 32),
+                      Column(
+                        children: [
+                          Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                          const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(height: 20),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Colors.black26),
+                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+                    ),
+                    onPressed: () => _editProfileDialog(name, bio),
+                    child: const Text('Edit profile', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
