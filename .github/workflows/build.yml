@@ -1,7 +1,8 @@
-
 name: Build TokChat APK
 
 on:
+  push:
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -9,108 +10,47 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Flutter
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: 'stable'
 
-      - name: Generate Android Project
+      - name: Backup existing Android config & icons
         run: |
           mkdir -p /tmp/backup
-          cp android/app/google-services.json /tmp/backup/ || true
+          cp android/app/google-services.json /tmp/backup/
+          cp android/app/src/main/AndroidManifest.xml /tmp/backup/
+          if [ -f ic_launcher.png ]; then cp ic_launcher.png /tmp/backup/; fi
 
-          flutter create --platforms=android --org com.sabbir .
+      - name: Generate missing Android Gradle files
+        run: flutter create --platforms=android .
 
-          cp /tmp/backup/google-services.json android/app/ || true
-
-      - name: Configure Gradle
+      - name: Restore custom AndroidManifest, Firebase & Icon
         run: |
-          cat > android/settings.gradle.kts <<'EOF'
-          pluginManagement {
-              val flutterSdkPath = run {
-                  val properties = java.util.Properties()
-                  file("local.properties").inputStream().use {
-                      properties.load(it)
-                  }
-                  properties.getProperty("flutter.sdk")
-                      ?: error("Flutter SDK not found")
-              }
+          cp /tmp/backup/google-services.json android/app/google-services.json
+          cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          if [ -f /tmp/backup/ic_launcher.png ]; then
+            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+            cp /tmp/backup/ic_launcher.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          fi
 
-              includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
-
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          plugins {
-              id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-              id("com.android.application") version "8.9.1" apply false
-              id("org.jetbrains.kotlin.android") version "2.1.0" apply false
-              id("com.google.gms.google-services") version "4.4.2" apply false
-          }
-
-          include(":app")
-          EOF
-
-          sed -i 's#distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11.1-all.zip#' android/gradle/wrapper/gradle-wrapper.properties
-
-          cat > android/app/build.gradle.kts <<'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-              id("dev.flutter.flutter-gradle-plugin")
-              id("com.google.gms.google-services")
-          }
-
-          android {
-              namespace = "com.sabbir.tokchat"
-              compileSdk = 36
-
-              defaultConfig {
-                  applicationId = "com.sabbir.tokchat"
-                  minSdk = 24
-                  targetSdk = 35
-                  versionCode = flutter.versionCode
-                  versionName = flutter.versionName
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-
-              buildTypes {
-                  release {
-                      signingConfig = signingConfigs.getByName("debug")
-                  }
-              }
-          }
-
-          flutter {
-              source = "../.."
-          }
-          EOF
-
-          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-
-      - name: Install Dependencies
+      - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release --no-tree-shake-icons
+      - name: Build Installable Debug APK
+        run: flutter build apk --debug
 
-      - name: Upload APK
+      - name: Upload TokChat APK
         uses: actions/upload-artifact@v4
         with:
-          name: tokchat-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: TokChat-Installable-APK
+          path: build/app/outputs/flutter-apk/app-debug.apk
