@@ -237,3 +237,47 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: TextField(
+                          controller: _msgController,
+                          decoration: const InputDecoration(
+                            hintText: 'Message...',
+                            border: InputBorder.none,
+                          ),
+                          onSubmitted: (val) => _sendMessage(val),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onLongPressStart: (_) => setState(() => isRecording = true),
+                      onLongPressEnd: (_) {
+                        setState(() => isRecording = false);
+                        _sendMessage('🎤 [Voice Message]', type: 'voice');
+                      },
+                      child: CircleAvatar(
+                        backgroundColor: isRecording ? Colors.red : Colors.grey.shade200,
+                        child: Icon(Icons.mic, color: isRecording ? Colors.white : Colors.black87, size: 20),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      backgroundColor: themeColor,
+                      child: IconButton(
+                        icon: const Icon(Icons.send, color: Colors.white, size: 18),
+                        onPressed: () => _sendMessage(_msgController.text),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
