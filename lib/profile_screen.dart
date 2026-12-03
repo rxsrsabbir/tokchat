@@ -1,7 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'main.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -13,37 +19,10 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final String currentUid = FirebaseAuth.instance.currentUser!.uid;
 
-  void _editProfileDialog(String currentName, String currentBio) {
-    final nameCtrl = TextEditingController(text: currentName);
-    final bioCtrl = TextEditingController(text: currentBio);
-
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Edit Profile'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
-            const SizedBox(height: 10),
-            TextField(controller: bioCtrl, decoration: const InputDecoration(labelText: 'Bio')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFE2C55), foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.pop(context);
-              await FirebaseFirestore.instance.collection('users').doc(currentUid).update({
-                'name': nameCtrl.text.trim(),
-                'bio': bioCtrl.text.trim(),
-              });
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+  void _openEditProfilePage(Map<String, dynamic> data) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TikTokEditProfilePage(userData: data)),
     );
   }
 
@@ -83,15 +62,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               String p1 = pin1Ctrl.text.trim();
               String p2 = pin2Ctrl.text.trim();
               if (p1.length != 4 || int.tryParse(p1) == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('অবশ্যই ৪ সংখ্যার নম্বর দিন!')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('অবশ্যই ৪ সংখ্যার নম্বর দিন!')));
                 return;
               }
               if (p1 != p2) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('দুটি PIN মিলছে না! আবার চেষ্টা করুন')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('দুটি PIN মিলছে না! আবার চেষ্টা করুন')));
                 return;
               }
               final prefs = await SharedPreferences.getInstance();
@@ -99,9 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               await prefs.setBool('app_lock_enabled', true);
               if (mounted) {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('App Lock চালু হয়েছে (ON)!')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('App Lock চালু হয়েছে (ON)!')));
               }
             },
             child: const Text('Confirm'),
@@ -110,7 +83,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
   void _openAppLockSettings() async {
     final prefs = await SharedPreferences.getInstance();
     bool isEnabled = prefs.getBool('app_lock_enabled') ?? false;
@@ -160,6 +132,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _openDisplaySettings() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const TikTokDisplaySettingsPage()));
+  }
+
   void _openSettingsMenu() {
     showModalBottomSheet(
       context: context,
@@ -185,9 +161,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: const Text('Change Password'),
               onTap: () {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Password reset option ready!')),
-                );
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset option ready!')));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.dark_mode_outlined),
+              title: const Text('Display'),
+              subtitle: const Text('Light, Dark বা Device settings থিম'),
+              onTap: () {
+                Navigator.pop(context);
+                _openDisplaySettings();
               },
             ),
             ListTile(
@@ -195,6 +178,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: const Text('Log Out', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
               onTap: () async {
                 Navigator.pop(context);
+                await FirebaseFirestore.instance.collection('users').doc(currentUid).update({
+                  'isOnline': false,
+                  'lastSeen': FieldValue.serverTimestamp(),
+                });
                 await FirebaseAuth.instance.signOut();
               },
             ),
@@ -203,82 +190,356 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         centerTitle: true,
-        title: const Text('Profile', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        title: const Text('Profile', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.menu, color: Colors.black, size: 28),
-            onPressed: _openSettingsMenu,
-          ),
+          IconButton(icon: const Icon(Icons.menu, size: 28), onPressed: _openSettingsMenu),
         ],
       ),
       body: StreamBuilder<DocumentSnapshot>(
         stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
           final data = snapshot.data!.data() as Map<String, dynamic>? ?? {};
           String name = data['name'] ?? 'TokChat User';
           String username = data['username'] ?? '@user';
           String bio = data['bio'] ?? 'Hey there! I am using TokChat.';
+          String photoUrl = data['photoUrl'] ?? '';
+          String coverUrl = data['coverUrl'] ?? '';
           List followers = data['followers'] ?? [];
           List following = data['following'] ?? [];
 
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const CircleAvatar(
-                    radius: 48,
-                    backgroundColor: Color(0xFFFE2C55),
-                    child: Icon(Icons.person, size: 50, color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                  Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                if (coverUrl.isNotEmpty)
+                  SizedBox(height: 120, width: double.infinity, child: CachedNetworkImage(imageUrl: coverUrl, fit: BoxFit.cover)),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                     children: [
-                      Column(
+                      CircleAvatar(
+                        radius: 48,
+                        backgroundColor: const Color(0xFFFE2C55),
+                        backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
+                        child: photoUrl.isEmpty ? const Icon(Icons.person, size: 50, color: Colors.white) : null,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      GestureDetector(
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(text: username));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Username copied: $username'), duration: const Duration(seconds: 1)),
+                          );
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                            const SizedBox(width: 6),
+                            const Icon(Icons.copy_rounded, size: 15, color: Colors.grey),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                          const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                          Column(
+                            children: [
+                              Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                              const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                            ],
+                          ),
+                          const SizedBox(width: 32),
+                          Column(
+                            children: [
+                              Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                              const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                            ],
+                          ),
                         ],
                       ),
-                      const SizedBox(width: 32),
-                      Column(
-                        children: [
-                          Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                          const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                        ],
+                      const SizedBox(height: 16),
+                      Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                      const SizedBox(height: 20),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
+                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
+                        ),
+                        onPressed: () => _openEditProfilePage(data),
+                        child: Text('Edit profile', style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(height: 20),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.black26),
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 10),
-                    ),
-                    onPressed: () => _editProfileDialog(name, bio),
-                    child: const Text('Edit profile', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+class TikTokEditProfilePage extends StatefulWidget {
+  final Map<String, dynamic> userData;
+  const TikTokEditProfilePage({super.key, required this.userData});
+
+  @override
+  State<TikTokEditProfilePage> createState() => _TikTokEditProfilePageState();
+}
+
+class _TikTokEditProfilePageState extends State<TikTokEditProfilePage> {
+  final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+  final ImagePicker _picker = ImagePicker();
+  bool isUploading = false;
+
+  late String name;
+  late String username;
+  late String bio;
+  late String photoUrl;
+  late String coverUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    name = widget.userData['name'] ?? '';
+    username = widget.userData['username'] ?? '';
+    bio = widget.userData['bio'] ?? '';
+    photoUrl = widget.userData['photoUrl'] ?? '';
+    coverUrl = widget.userData['coverUrl'] ?? '';
+  }
+
+  Future<void> _pickAndUploadImage(bool isCover) async {
+    final XFile? file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (file == null) return;
+    setState(() => isUploading = true);
+    try {
+      final ref = FirebaseStorage.instance.ref().child('profiles').child(currentUid).child('${isCover ? "cover" : "avatar"}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await ref.putFile(File(file.path));
+      final downloadUrl = await ref.getDownloadURL();
+      await FirebaseFirestore.instance.collection('users').doc(currentUid).update({isCover ? 'coverUrl' : 'photoUrl': downloadUrl});
+      setState(() {
+        if (isCover) coverUrl = downloadUrl;
+        else photoUrl = downloadUrl;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+    } finally {
+      if (mounted) setState(() => isUploading = false);
+    }
+  }
+
+  void _editFieldDialog(String title, String initialVal, Function(String) onSave) {
+    final ctrl = TextEditingController(text: initialVal);
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Edit $title'),
+        content: TextField(controller: ctrl, maxLines: title == 'Bio' ? 3 : 1, autofocus: true, decoration: InputDecoration(hintText: 'Enter $title')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFE2C55), foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(context);
+              onSave(ctrl.text.trim());
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(centerTitle: true, title: const Text('Edit profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17))),
+      body: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            children: [
+              GestureDetector(
+                onTap: () => _pickAndUploadImage(true),
+                child: Column(
+                  children: [
+                    Container(
+                      height: 110,
+                      width: double.infinity,
+                      margin: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade800,
+                        borderRadius: BorderRadius.circular(12),
+                        image: coverUrl.isNotEmpty ? DecorationImage(image: CachedNetworkImageProvider(coverUrl), fit: BoxFit.cover) : null,
+                      ),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: const BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+                          child: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 24),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Change background', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              GestureDetector(
+                onTap: () => _pickAndUploadImage(false),
+                child: Column(
+                  children: [
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        CircleAvatar(
+                          radius: 46,
+                          backgroundColor: const Color(0xFFFE2C55),
+                          backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
+                          child: photoUrl.isEmpty ? const Icon(Icons.person, size: 48, color: Colors.white) : null,
+                        ),
+                        Container(width: 92, height: 92, decoration: const BoxDecoration(color: Colors.black38, shape: BoxShape.circle), child: const Icon(Icons.camera_alt_outlined, color: Colors.white, size: 28)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Change photo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6), child: Text('About you', style: TextStyle(color: Colors.grey, fontSize: 13, fontWeight: FontWeight.bold))),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                title: const Text('Name', style: TextStyle(fontWeight: FontWeight.w500)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(name, style: const TextStyle(color: Colors.grey, fontSize: 14)), const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.grey)]),
+                onTap: () => _editFieldDialog('Name', name, (val) async {
+                  if (val.isEmpty) return;
+                  setState(() => name = val);
+                  await FirebaseFirestore.instance.collection('users').doc(currentUid).update({'name': val});
+                }),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                title: const Text('Username', style: TextStyle(fontWeight: FontWeight.w500)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)), const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.grey)]),
+                onTap: () => _editFieldDialog('Username', username.replaceFirst('@', ''), (val) async {
+                  if (val.isEmpty) return;
+                  String clean = val.startsWith('@') ? val.toLowerCase() : '@${val.toLowerCase()}';
+                  setState(() => username = clean);
+                  await FirebaseFirestore.instance.collection('users').doc(currentUid).update({'username': clean});
+                }),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 20, bottom: 8),
+                child: GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: username));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Copied: $username'), duration: const Duration(seconds: 1)));
+                  },
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [Text('tokchat.app/$username', style: const TextStyle(color: Colors.grey, fontSize: 12)), const SizedBox(width: 6), const Icon(Icons.copy_rounded, size: 15, color: Colors.grey)]),
+                ),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                title: const Text('Bio', style: TextStyle(fontWeight: FontWeight.w500)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [SizedBox(width: 150, child: Text(bio, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: const TextStyle(color: Colors.grey, fontSize: 14))), const SizedBox(width: 4), const Icon(Icons.chevron_right, color: Colors.grey)]),
+                onTap: () => _editFieldDialog('Bio', bio, (val) async {
+                  setState(() => bio = val);
+                  await FirebaseFirestore.instance.collection('users').doc(currentUid).update({'bio': val});
+                }),
+              ),
+            ],
+          ),
+          if (isUploading) Container(color: Colors.black45, child: const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)))),
+        ],
+      ),
+    );
+  }
+}
+
+class TikTokDisplaySettingsPage extends StatefulWidget {
+  const TikTokDisplaySettingsPage({super.key});
+
+  @override
+  State<TikTokDisplaySettingsPage> createState() => _TikTokDisplaySettingsPageState();
+}
+
+class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
+  Future<void> _setTheme(ThemeMode mode, String key) async {
+    appThemeNotifier.value = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('app_theme_mode', key);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = appThemeNotifier.value;
+    bool useDevice = current == ThemeMode.system;
+
+    return Scaffold(
+      appBar: AppBar(centerTitle: true, title: const Text('Display', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Appearance', style: TextStyle(color: Colors.grey, fontSize: 13, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _themeOptionCard(label: 'Light', isDarkPreview: false, isSelected: current == ThemeMode.light, onTap: () => _setTheme(ThemeMode.light, 'light')),
+                _themeOptionCard(label: 'Dark', isDarkPreview: true, isSelected: current == ThemeMode.dark, onTap: () => _setTheme(ThemeMode.dark, 'dark')),
+              ],
+            ),
+            const SizedBox(height: 24),
+            const Divider(),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              activeColor: const Color(0xFF25F4EE),
+              title: const Text('Use device settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              subtitle: const Text('Match appearance to your device\'s Display & Brightness settings.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+              value: useDevice,
+              onChanged: (val) => val ? _setTheme(ThemeMode.system, 'system') : _setTheme(ThemeMode.light, 'light'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _themeOptionCard({required String label, required bool isDarkPreview, required bool isSelected, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 110,
+            height: 170,
+            decoration: BoxDecoration(
+              color: isDarkPreview ? const Color(0xFF1E1E1E) : Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: isSelected ? const Color(0xFFFE2C55) : Colors.grey.shade300, width: isSelected ? 2.5 : 1),
+            ),
+            child: Center(child: Icon(isDarkPreview ? Icons.nightlight_round : Icons.wb_sunny_rounded, size: 36, color: isDarkPreview ? Colors.white70 : Colors.orange)),
+          ),
+          const SizedBox(height: 10),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          const SizedBox(height: 6),
+          Icon(isSelected ? Icons.check_circle : Icons.radio_button_unchecked, color: isSelected ? const Color(0xFFFE2C55) : Colors.grey, size: 24),
+        ],
       ),
     );
   }
