@@ -45,7 +45,7 @@ jobs:
           if [ -f /tmp/backup/AndroidManifest.xml ]; then cp /tmp/backup/AndroidManifest.xml android/app/src/main/; fi
           if [ -f /tmp/backup/ic_launcher.png ]; then cp /tmp/backup/ic_launcher.png .; fi
 
-      - name: Fix MainActivity Package & Gradle SDK 36
+      - name: Fix MainActivity Package, Plugins & Gradle SDK 36
         run: |
           python3 - << 'EOF'
           import json, os, shutil, glob, re
@@ -102,6 +102,39 @@ jobs:
                           content = content.replace('id "com.android.application" version', 'id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application" version')
                   with open(path, "w") as f:
                       f.write(content)
+
+          if os.path.exists("android/build.gradle.kts"):
+              with open("android/build.gradle.kts", "r") as f:
+                  root_gradle = f.read()
+              fix_block = '''
+          subprojects {
+              afterEvaluate {
+                  if (extensions.findByName("android") != null) {
+                      extensions.configure<com.android.build.gradle.BaseExtension>("android") {
+                          compileSdkVersion(36)
+                      }
+                  }
+              }
+          }
+          '''
+              with open("android/build.gradle.kts", "w") as f:
+                  f.write(root_gradle + "\n" + fix_block)
+          elif os.path.exists("android/build.gradle"):
+              with open("android/build.gradle", "r") as f:
+                  root_gradle = f.read()
+              fix_block = '''
+          subprojects {
+              afterEvaluate { project ->
+                  if (project.hasProperty('android')) {
+                      project.android {
+                          compileSdkVersion 36
+                      }
+                  }
+              }
+          }
+          '''
+              with open("android/build.gradle", "w") as f:
+                  f.write(root_gradle + "\n" + fix_block)
           EOF
 
       - name: Get Flutter dependencies
