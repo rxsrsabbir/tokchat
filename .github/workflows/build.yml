@@ -24,13 +24,14 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Configure Gradle, Firebase & SDK
+      - name: Configure Gradle, Firebase & Logo
         run: |
           mkdir -p /tmp/backup
           [ -f android/app/google-services.json ] && cp android/app/google-services.json /tmp/backup/
           [ -f android/app/src/main/AndroidManifest.xml ] && cp android/app/src/main/AndroidManifest.xml /tmp/backup/
           [ -f ic_launcher.png ] && cp ic_launcher.png /tmp/backup/
 
+          rm -rf android
           flutter create --platforms=android .
 
           [ -f /tmp/backup/google-services.json ] && cp /tmp/backup/google-services.json android/app/
@@ -38,11 +39,10 @@ jobs:
           [ -f /tmp/backup/ic_launcher.png ] && cp /tmp/backup/ic_launcher.png .
 
           python3 - << 'EOF'
-          import json, os, re
+          import json, re
 
           with open("android/app/google-services.json", "r") as f:
               pkg = json.load(f)["client"][0]["client_info"]["android_client_info"]["package_name"]
-          print("Package:", pkg)
 
           with open("android/app/build.gradle.kts", "r") as f:
               app_gradle = f.read()
@@ -54,9 +54,11 @@ jobs:
           app_gradle = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 35', app_gradle)
 
           if "com.google.gms.google-services" not in app_gradle:
-              app_gradle = app_gradle.replace(
-                  'id("com.android.application")',
-                  'id("com.android.application")\n    id("com.google.gms.google-services")'
+              app_gradle = re.sub(
+                  r'(plugins\s*\{)',
+                  r'\1\n    id("com.google.gms.google-services")',
+                  app_gradle,
+                  count=1
               )
 
           with open("android/app/build.gradle.kts", "w") as f:
@@ -66,9 +68,11 @@ jobs:
               settings = f.read()
 
           if "com.google.gms.google-services" not in settings:
-              settings = settings.replace(
-                  'id("com.android.application")',
-                  'id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")'
+              settings = re.sub(
+                  r'(plugins\s*\{)',
+                  r'\1\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+                  settings,
+                  count=1
               )
 
           with open("android/settings.gradle.kts", "w") as f:
