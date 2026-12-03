@@ -452,7 +452,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                       onTap: () {
                         Navigator.push(
                           context,
-                          _instantRoute(ChatRoomScreen(peerId: peerId, peerName: peerName)),
+                          __instantRoute(ChatRoomScreen(receiverUid: peerId, receiverName: peerName)),
                         );
                       },
                     );
