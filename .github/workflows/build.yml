@@ -45,13 +45,11 @@ jobs:
 
           echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
 
-          mkdir -p ~/.gradle/init.d
-          cat << 'EOF' > ~/.gradle/init.d/fix-sdk.gradle
-          allprojects {
-              plugins.withId("com.android.library") {
-                  android {
-                      compileSdk 36
-                  }
+          cat << 'EOF' >> android/build.gradle.kts
+
+          gradle.beforeProject {
+              extensions.findByType<com.android.build.api.dsl.LibraryExtension>()?.apply {
+                  compileSdk = 36
               }
           }
           EOF
