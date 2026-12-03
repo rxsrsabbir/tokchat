@@ -30,9 +30,9 @@ jobs:
           [ -f android/app/google-services.json ] && cp android/app/google-services.json /tmp/backup/
           [ -f android/app/src/main/AndroidManifest.xml ] && cp android/app/src/main/AndroidManifest.xml /tmp/backup/
           [ -f ic_launcher.png ] && cp ic_launcher.png /tmp/backup/
-          
+
           flutter create --platforms=android .
-          
+
           [ -f /tmp/backup/google-services.json ] && cp /tmp/backup/google-services.json android/app/
           [ -f /tmp/backup/AndroidManifest.xml ] && cp /tmp/backup/AndroidManifest.xml android/app/src/main/
           [ -f /tmp/backup/ic_launcher.png ] && cp /tmp/backup/ic_launcher.png .
@@ -42,9 +42,19 @@ jobs:
           sed -i 's/compileSdk = .*/compileSdk = 36/g' android/app/build.gradle*
           sed -i 's/minSdk = .*/minSdk = 24/g' android/app/build.gradle*
           sed -i 's/targetSdk = .*/targetSdk = 35/g' android/app/build.gradle*
-          
+
           echo "android.suppressUnsupportedCompileSdk=36" >> android/gradle.properties
-          echo "flutter.compileSdkVersion=36" >> android/gradle.properties
+
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/fix-sdk.gradle
+          allprojects {
+              plugins.withId("com.android.library") {
+                  android {
+                      compileSdk 36
+                  }
+              }
+          }
+          EOF
 
       - name: Add Google Services Plugin
         run: |
