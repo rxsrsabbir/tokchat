@@ -43,7 +43,7 @@ jobs:
             cp /tmp/backup/ic_launcher.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           fi
 
-      - name: Safely Configure Gradle, SDK 35 & Firebase
+      - name: Safely Configure Gradle, SDK 36 & Firebase
         run: |
           python3 - << 'EOF'
           import json, os
@@ -73,9 +73,9 @@ jobs:
                       elif "flutter.minSdkVersion" in line:
                           line = line.replace("flutter.minSdkVersion", "26")
                       elif "flutter.compileSdkVersion" in line:
-                          line = line.replace("flutter.compileSdkVersion", "35")
+                          line = line.replace("flutter.compileSdkVersion", "36")
                       elif "flutter.targetSdkVersion" in line:
-                          line = line.replace("flutter.targetSdkVersion", "35")
+                          line = line.replace("flutter.targetSdkVersion", "36")
                       new_lines.append(line)
                   content = "".join(new_lines)
                   if "google-services" not in content:
