@@ -24,46 +24,103 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Backup existing Android config
+      - name: Backup existing Android config & icons
         run: |
           mkdir -p /tmp/backup
-          if [ -f android/app/google-services.json ]; then cp android/app/google-services.json /tmp/backup/; fi
-          if [ -f android/app/src/main/AndroidManifest.xml ]; then cp android/app/src/main/AndroidManifest.xml /tmp/backup/; fi
+          cp android/app/google-services.json /tmp/backup/
+          cp android/app/src/main/AndroidManifest.xml /tmp/backup/
           if [ -f ic_launcher.png ]; then cp ic_launcher.png /tmp/backup/; fi
 
       - name: Generate missing Android Gradle files
         run: flutter create --platforms=android .
 
-      - name: Restore custom AndroidManifest & configs
+      - name: Restore custom AndroidManifest, Firebase & Icon
         run: |
-          if [ -f /tmp/backup/google-services.json ]; then cp /tmp/backup/google-services.json android/app/; fi
-          if [ -f /tmp/backup/AndroidManifest.xml ]; then cp /tmp/backup/AndroidManifest.xml android/app/src/main/; fi
-          if [ -f /tmp/backup/ic_launcher.png ]; then cp /tmp/backup/ic_launcher.png .; fi
+          cp /tmp/backup/google-services.json android/app/google-services.json
+          cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          if [ -f /tmp/backup/ic_launcher.png ]; then
+            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+            cp /tmp/backup/ic_launcher.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          fi
 
-      - name: Configure Android SDK 36 and minSdk 24
+      - name: Fix MainActivity Package, Gradle SDK 36 & Firebase
         run: |
-          python3 -c '
-          import glob, re
-          for path in glob.glob("android/app/build.gradle*"):
-              with open(path, "r") as f:
-                  content = f.read()
-              content = re.sub(r"compileSdk\s*=?\s*[^\n]+", "compileSdk = 36", content)
-              content = re.sub(r"targetSdk\s*=?\s*[^\n]+", "targetSdk = 36", content)
-              content = re.sub(r"minSdk\s*=?\s*[^\n]+", "minSdk = 24", content)
-              with open(path, "w") as f:
-                  f.write(content)
-              print("Updated:", path)
-          '
+          python3 - << 'EOF'
+          import json, os, shutil
+
+          with open("android/app/google-services.json") as f:
+              pkg = json.load(f)["client"][0]["client_info"]["android_client_info"]["package_name"]
+          print("Verified Package Name:", pkg)
+
+          # Fix MainActivity.kt package and folder path so app doesn't crash on launch
+          pkg_path = pkg.replace(".", "/")
+          target_dir = f"android/app/src/main/kotlin/{pkg_path}"
+          os.makedirs(target_dir, exist_ok=True)
+          target_main = f"{target_dir}/MainActivity.kt"
+
+          for root, dirs, files in os.walk("android/app/src/main/kotlin"):
+              for file in files:
+                  if file == "MainActivity.kt":
+                      old_file = os.path.join(root, file)
+                      with open(target_main, "w") as out:
+                          out.write(f"package {pkg}\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n")
+                      if os.path.abspath(old_file) != os.path.abspath(target_main):
+                          os.remove(old_file)
+                      print("Fixed MainActivity at:", target_main)
+
+          for path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if os.path.exists(path):
+                  with open(path, "r") as f:
+                      lines = f.readlines()
+                  new_lines = []
+                  for line in lines:
+                      if "applicationId" in line and "=" in line:
+                          indent = line[:len(line) - len(line.lstrip())]
+                          line = f'{indent}applicationId = "{pkg}"\n'
+                      elif "applicationId" in line:
+                          indent = line[:len(line) - len(line.lstrip())]
+                          line = f'{indent}applicationId "{pkg}"\n'
+                      elif "namespace" in line and "=" in line:
+                          indent = line[:len(line) - len(line.lstrip())]
+                          line = f'{indent}namespace = "{pkg}"\n'
+                      elif "namespace" in line:
+                          indent = line[:len(line) - len(line.lstrip())]
+                          line = f'{indent}namespace "{pkg}"\n'
+                      elif "flutter.minSdkVersion" in line:
+                          line = line.replace("flutter.minSdkVersion", "26")
+                      elif "flutter.compileSdkVersion" in line:
+                          line = line.replace("flutter.compileSdkVersion", "36")
+                      elif "flutter.targetSdkVersion" in line:
+                          line = line.replace("flutter.targetSdkVersion", "36")
+                      new_lines.append(line)
+                  content = "".join(new_lines)
+                  if "google-services" not in content:
+                      if path.endswith(".kts"):
+                          content = content.replace('id("com.android.application")', 'id("com.android.application")\n    id("com.google.gms.google-services")')
+                      else:
+                          content = content.replace('id "com.android.application"', 'id "com.android.application"\n    id "com.google.gms.google-services"')
+                  with open(path, "w") as f:
+                      f.write(content)
+                  print("Verified & Saved:", path)
+
+          for path in ["android/settings.gradle.kts", "android/settings.gradle"]:
+              if os.path.exists(path):
+                  with open(path, "r") as f:
+                      content = f.read()
+                  if "google-services" not in content:
+                      if path.endswith(".kts"):
+                          content = content.replace('id("com.android.application")', 'id("com.google.gms.google-services") version "4.4.2" apply false\n    id("com.android.application")')
+                      else:
+                          content = content.replace('id "com.android.application"', 'id "com.google.gms.google-services" version "4.4.2" apply false\n    id "com.android.application"')
+                  with open(path, "w") as f:
+                      f.write(content)
+                  print("Verified & Saved:", path)
+          EOF
 
       - name: Upgrade & Get compatible Flutter dependencies
         run: |
           flutter pub upgrade --major-versions
           flutter pub get
-
-      - name: Generate App Launcher Icons & Instant Splash Screen
-        run: |
-          dart run flutter_launcher_icons || true
-          dart run flutter_native_splash:create || true
 
       - name: Build Installable Debug APK
         run: flutter build apk --debug
