@@ -39,8 +39,7 @@ jobs:
           cp /tmp/backup/google-services.json android/app/google-services.json
           cp /tmp/backup/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           if [ -f /tmp/backup/ic_launcher.png ]; then
-            mkdir -p android/app/src/main/res/mipmap-xxxhdpi
-            cp /tmp/backup/ic_launcher.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp /tmp/backup/ic_launcher.png ic_launcher.png
           fi
 
       - name: Fix MainActivity Package, Gradle SDK 36 & Firebase
@@ -52,7 +51,6 @@ jobs:
               pkg = json.load(f)["client"][0]["client_info"]["android_client_info"]["package_name"]
           print("Verified Package Name:", pkg)
 
-          # Fix MainActivity.kt package and folder path so app doesn't crash on launch
           pkg_path = pkg.replace(".", "/")
           target_dir = f"android/app/src/main/kotlin/{pkg_path}"
           os.makedirs(target_dir, exist_ok=True)
@@ -121,6 +119,11 @@ jobs:
         run: |
           flutter pub upgrade --major-versions
           flutter pub get
+
+      - name: Generate App Launcher Icons & Instant Splash Screen
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
 
       - name: Build Installable Debug APK
         run: flutter build apk --debug
