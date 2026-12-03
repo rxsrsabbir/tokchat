@@ -165,7 +165,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55))));
     }
     if (!isLocked) {
-      return const CallOverlayWrapper(child: MainHomeScreen());
+      return CallOverlayWrapper(child: MainHomeScreen());
     }
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
