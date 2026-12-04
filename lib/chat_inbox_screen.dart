@@ -355,6 +355,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         ],
       ),
     );
+  }
 
 
 
@@ -710,7 +711,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       },
     );
   }
-  }
+  
 class TikTokUserSearchPage extends StatefulWidget {
   final bool showFollowersOnly;
   const TikTokUserSearchPage({super.key, this.showFollowersOnly = false});
@@ -844,7 +845,7 @@ class _TikTokUserSearchPageState extends State<TikTokUserSearchPage> {
     );
   }
 }
-}
+
 class TikTokStoryViewerPage extends StatefulWidget {
   final String storyDocId;
   final Map<String, dynamic> storyData;
