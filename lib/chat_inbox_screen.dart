@@ -710,7 +710,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       },
     );
   }
-}class TikTokUserSearchPage extends StatefulWidget {
+  }
+class TikTokUserSearchPage extends StatefulWidget {
   final bool showFollowersOnly;
   const TikTokUserSearchPage({super.key, this.showFollowersOnly = false});
 
