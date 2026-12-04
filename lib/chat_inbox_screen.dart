@@ -355,7 +355,88 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         ],
       ),
     );
-  }
+
+
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+      builder: (context, userSnap) {
+        final userData = userSnap.data?.data() as Map<String, dynamic>? ?? {};
+        final String myName = (userData['name'] ?? 'User').toString();
+        final String myPhoto = (userData['photoUrl'] ?? '').toString();
+        final List myFollowing = userData['following'] ?? [];
+        final List myFollowers = userData['followers'] ?? [];
+        final List starredChats = userData['starredChats'] ?? [];
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.search),
+                onPressed: () {
+                  Navigator.push(context, _instantRoute(const TikTokUserSearchPage()));
+                },
+              ),
+            ],
+          ),
+          body: Column(
+            children: [
+              SizedBox(
+                height: 115,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  children: [
+                    GestureDetector(
+                      onTap: () => _editWhisperDialog(
+                        (userData['note'] ?? 'Whisper, whisper').toString(),
+                      ),
+                      onLongPress: () => _openCreateStoryOptions(myName, myPhoto),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 16),
+                        child: Column(
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: const Color(0xFFFFF0F3),
+                                  backgroundImage: myPhoto.isNotEmpty
+                                      ? CachedNetworkImageProvider(myPhoto)
+                                      : null,
+                                  child: myPhoto.isEmpty
+                                      ? const Icon(Icons.person, size: 32, color: Color(0xFFFE2C55))
+                                      : null,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: GestureDetector(
+                                    onTap: () => _openCreateStoryOptions(myName, myPhoto),
+                                    child: const CircleAvatar(
+                                      radius: 11,
+                                      backgroundColor: Color(0xFFFE2C55),
+                                      child: Icon(Icons.add, size: 15, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            const Text('Your Story', style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+
+
+
   StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance.collection('stories').snapshots(),
                       builder: (context, storySnap) {
