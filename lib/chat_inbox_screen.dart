@@ -244,7 +244,6 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       ),
     );
   }
-
   void _openCreateStoryOptions(String myName, String myPhoto) {
     showModalBottomSheet(
       context: context,
@@ -261,3 +260,617 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
               title: const Text('Photo from Gallery (গ্যালারি থেকে ছবি)', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
+                _uploadMediaStory(myName, myPhoto, isVideo: false);
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(backgroundColor: Color(0xFFE0F7FA), child: Icon(Icons.videocam, color: Color(0xFF00B4D8))),
+              title: const Text('Video from Gallery (গ্যালারি থেকে ভিডিও)', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(context);
+                _uploadMediaStory(myName, myPhoto, isVideo: true);
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(backgroundColor: Color(0xFFE8F5E9), child: Icon(Icons.text_fields, color: Colors.green)),
+              title: const Text('Text Story (লেখা স্টোরি)', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(context);
+                _openTextStoryDialog(myName, myPhoto);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uploadMediaStory(String myName, String myPhoto, {required bool isVideo}) async {
+    final XFile? picked = isVideo
+        ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 1))
+        : await _picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (picked == null) return;
+
+    setState(() => isUploadingStory = true);
+    try {
+      final ext = isVideo ? 'mp4' : 'jpg';
+      final url = await uploadToCloudinary(File(picked.path), 'story_${DateTime.now().millisecondsSinceEpoch}.$ext');
+
+      await FirebaseFirestore.instance.collection('stories').doc(currentUid).set({
+        'uid': currentUid,
+        'userName': myName,
+        'userPhoto': myPhoto,
+        'type': isVideo ? 'video' : 'image',
+        'mediaUrl': url,
+        'text': '',
+        'viewers': [],
+        'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Story posted! ✅')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Story upload failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => isUploadingStory = false);
+    }
+  }
+
+  void _openTextStoryDialog(String myName, String myPhoto) {
+    final TextEditingController storyCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Write Text Story'),
+        content: TextField(
+          controller: storyCtrl,
+          maxLines: 3,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: "Write something for 24h...", border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFE2C55), foregroundColor: Colors.white),
+            onPressed: () async {
+              if (storyCtrl.text.trim().isEmpty) return;
+              Navigator.pop(context);
+              await FirebaseFirestore.instance.collection('stories').doc(currentUid).set({
+                'uid': currentUid,
+                'userName': myName,
+                'userPhoto': myPhoto,
+                'type': 'text',
+                'mediaUrl': '',
+                'text': storyCtrl.text.trim(),
+                'viewers': [],
+                'createdAt': FieldValue.serverTimestamp(),
+                'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
+              });
+            },
+            child: const Text('Post'),
+          ),
+        ],
+      ),
+    );
+  }
+  StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance.collection('stories').snapshots(),
+                      builder: (context, storySnap) {
+                        if (!storySnap.hasData) return const SizedBox.shrink();
+                        final now = DateTime.now();
+                        final validStories = storySnap.data!.docs.where((doc) {
+                          final s = doc.data() as Map<String, dynamic>;
+                          final uid = s['uid'] ?? '';
+                          if (uid != currentUid && !myFollowing.contains(uid)) return false;
+                          final exp = s['expiresAt'] as Timestamp?;
+                          if (exp != null && exp.toDate().isBefore(now)) return false;
+                          return true;
+                        }).toList();
+
+                        return Row(
+                          children: validStories.map((doc) {
+                            final s = doc.data() as Map<String, dynamic>;
+                            final uName = s['userName'] ?? 'User';
+                            final uPhoto = s['userPhoto'] ?? '';
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  _instantRoute(TikTokStoryViewerPage(storyDocId: doc.id, storyData: s)),
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 16),
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(2.5),
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(colors: [Color(0xFFFE2C55), Color(0xFF25F4EE)]),
+                                      ),
+                                      child: CircleAvatar(
+                                        radius: 28,
+                                        backgroundColor: isDark ? Colors.black : Colors.white,
+                                        backgroundImage: uPhoto.isNotEmpty ? CachedNetworkImageProvider(uPhoto) : null,
+                                        child: uPhoto.isEmpty ? const Icon(Icons.person) : null,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      width: 64,
+                                      child: Text(
+                                        s['uid'] == currentUid ? 'Your Story' : uName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Row(
+                  children: ['Main', 'Requests', 'Unread', 'Starred'].map((tab) {
+                    bool isSelected = selectedTab == tab;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => selectedTab = tab),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? (isDark ? Colors.white24 : Colors.grey.shade300)
+                                : (isDark ? Colors.white10 : Colors.grey.shade100),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            tab,
+                            style: TextStyle(
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              if (myFollowers.isNotEmpty)
+                ListTile(
+                  leading: const CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Color(0xFF00B4D8),
+                    child: Icon(Icons.people, color: Colors.white),
+                  ),
+                  title: const Text('New followers', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  subtitle: Text('${myFollowers.length} people followed you', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                  trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                  onTap: () {
+                    Navigator.push(context, _instantRoute(const TikTokUserSearchPage(showFollowersOnly: true)));
+                  },
+                ),
+  Expanded(
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('chats')
+                      .where('participants', arrayContains: currentUid)
+                      .snapshots(),
+                  builder: (context, chatSnap) {
+                    if (!chatSnap.hasData) {
+                      return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
+                    }
+
+                    final allChats = chatSnap.data!.docs.where((doc) {
+                      final cData = doc.data() as Map<String, dynamic>;
+                      final List parts = cData['participants'] ?? [];
+                      final peerId = parts.firstWhere((id) => id != currentUid, orElse: () => '');
+                      if (peerId.isEmpty) return false;
+
+                      final bool isStarred = starredChats.contains(doc.id);
+                      final bool isUnread = cData['unreadBy_$currentUid'] == true;
+                      final bool isFollowingPeer = myFollowing.contains(peerId);
+
+                      if (selectedTab == 'Starred') return isStarred;
+                      if (selectedTab == 'Unread') return isUnread;
+                      if (selectedTab == 'Requests') return !isFollowingPeer;
+                      return isFollowingPeer || cData['lastSenderId'] == currentUid;
+                    }).toList();
+
+                    if (allChats.isEmpty) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.chat_bubble_outline, size: 52, color: Colors.grey),
+                              const SizedBox(height: 12),
+                              Text(
+                                selectedTab == 'Main'
+                                    ? 'ইনবক্স এখনো ফাঁকা!'
+                                    : 'No chats in $selectedTab',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'উপরে ডানপাশের Search (🔍) আইকনে গিয়ে @username লিখে বন্ধুদের খুঁজে Follow ও Message দিন।',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 13, color: Colors.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      itemCount: allChats.length,
+                      itemBuilder: (context, index) {
+                        final chatDoc = allChats[index];
+                        final cData = chatDoc.data() as Map<String, dynamic>;
+                        final List parts = cData['participants'] ?? [];
+                        final String peerId = parts.firstWhere((id) => id != currentUid);
+                        final String lastMsg = cData['lastMessage'] ?? 'Say hi!';
+                        final bool isUnread = cData['unreadBy_$currentUid'] == true;
+                        final bool isStarred = starredChats.contains(chatDoc.id);
+
+                        return FutureBuilder<DocumentSnapshot>(
+                          future: FirebaseFirestore.instance.collection('users').doc(peerId).get(),
+                          builder: (context, uSnap) {
+                            final uData = uSnap.data?.data() as Map<String, dynamic>? ?? {};
+                            final peerName = uData['name'] ?? 'TokChat User';
+                            final peerPhoto = uData['photoUrl'] ?? '';
+                            final bool peerActive = (uData['isActive'] ?? false) && (uData['activeVisibility'] != 'No one');
+
+                            return ListTile(
+                              leading: Stack(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 26,
+                                    backgroundColor: const Color(0xFFFFF0F3),
+                                    backgroundImage: peerPhoto.isNotEmpty ? CachedNetworkImageProvider(peerPhoto) : null,
+                                    child: peerPhoto.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55)) : null,
+                                  ),
+                                  if (peerActive)
+                                    Positioned(
+                                      bottom: 1,
+                                      right: 1,
+                                      child: Container(
+                                        width: 13,
+                                        height: 13,
+                                        decoration: BoxDecoration(
+                                          color: Colors.green,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              title: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      peerName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                    ),
+                                  ),
+                                  if (isStarred)
+                                    const Padding(
+                                      padding: EdgeInsets.only(left: 4),
+                                      child: Icon(Icons.star, size: 15, color: Colors.amber),
+                                    ),
+                                ],
+                              ),
+                              subtitle: Text(
+                                lastMsg,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isUnread ? (isDark ? Colors.white : Colors.black) : Colors.grey,
+                                  fontWeight: isUnread ? FontWeight.bold : FontWeight.normal,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              trailing: isUnread
+                                  ? const CircleAvatar(radius: 5, backgroundColor: Color(0xFFFE2C55))
+                                  : null,
+                              onLongPress: () async {
+                                final userRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
+                                if (isStarred) {
+                                  await userRef.update({'starredChats': FieldValue.arrayRemove([chatDoc.id])});
+                                } else {
+                                  await userRef.update({'starredChats': FieldValue.arrayUnion([chatDoc.id])});
+                                }
+                              },
+                              onTap: () async {
+                                await FirebaseFirestore.instance
+                                    .collection('chats')
+                                    .doc(chatDoc.id)
+                                    .update({'unreadBy_$currentUid': false});
+                                if (context.mounted) {
+                                  Navigator.push(
+                                    context,
+                                    _instantRoute(ChatRoomScreen(receiverUid: peerId, receiverName: peerName)),
+                                  );
+                                }
+                              },
+                            );
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}class TikTokUserSearchPage extends StatefulWidget {
+  final bool showFollowersOnly;
+  const TikTokUserSearchPage({super.key, this.showFollowersOnly = false});
+
+  @override
+  State<TikTokUserSearchPage> createState() => _TikTokUserSearchPageState();
+}
+
+class _TikTokUserSearchPageState extends State<TikTokUserSearchPage> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+
+  Future<void> _toggleFollow(String targetUid, bool isFollowing) async {
+    final myRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
+    final targetRef = FirebaseFirestore.instance.collection('users').doc(targetUid);
+    if (isFollowing) {
+      await myRef.update({'following': FieldValue.arrayRemove([targetUid])});
+      await targetRef.update({'followers': FieldValue.arrayRemove([currentUid])});
+    } else {
+      await myRef.update({'following': FieldValue.arrayUnion([targetUid])});
+      await targetRef.update({'followers': FieldValue.arrayUnion([currentUid])});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: widget.showFollowersOnly
+            ? const Text('New followers', style: TextStyle(fontWeight: FontWeight.bold))
+            : TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search username (যেমন: @sabbir07)...',
+                  border: InputBorder.none,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+      ),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+        builder: (context, mySnap) {
+          final myData = mySnap.data?.data() as Map<String, dynamic>? ?? {};
+          final List myFollowing = myData['following'] ?? [];
+          final List myFollowers = myData['followers'] ?? [];
+
+          final query = _searchCtrl.text.trim().toLowerCase();
+          if (!widget.showFollowersOnly && query.isEmpty) {
+            return const Center(
+              child: Text(
+                'কারো আইডি খুঁজতে উপরে তার @username লিখুন',
+                style: TextStyle(color: Colors.grey, fontSize: 14),
+              ),
+            );
+          }
+
+          return StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
+
+              final results = snap.data!.docs.where((doc) {
+                if (doc.id == currentUid) return false;
+                if (widget.showFollowersOnly) {
+                  return myFollowers.contains(doc.id);
+                }
+                final d = doc.data() as Map<String, dynamic>;
+                final uName = (d['username'] ?? '').toString().toLowerCase();
+                final name = (d['name'] ?? '').toString().toLowerCase();
+                return uName.contains(query) || name.contains(query);
+              }).toList();
+
+              if (results.isEmpty) {
+                return const Center(child: Text('কোনো আইডি পাওয়া যায়নি', style: TextStyle(color: Colors.grey)));
+              }
+
+              return ListView.builder(
+                itemCount: results.length,
+                itemBuilder: (context, index) {
+                  final uDoc = results[index];
+                  final uData = uDoc.data() as Map<String, dynamic>;
+                  final targetUid = uDoc.id;
+                  final name = uData['name'] ?? 'User';
+                  final username = uData['username'] ?? '@user';
+                  final photo = uData['photoUrl'] ?? '';
+                  final bool isFollowing = myFollowing.contains(targetUid);
+
+                  return ListTile(
+                    leading: CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0xFFFFF0F3),
+                      backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
+                      child: photo.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55)) : null,
+                    ),
+                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(username, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isFollowing ? Colors.grey.shade200 : const Color(0xFFFE2C55),
+                            foregroundColor: isFollowing ? Colors.black : Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          onPressed: () => _toggleFollow(targetUid, isFollowing),
+                          child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                        const SizedBox(width: 6),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              _instantRoute(ChatRoomScreen(receiverUid: targetUid, receiverName: name)),
+                            );
+                          },
+                          child: const Text('Message', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+class TikTokStoryViewerPage extends StatefulWidget {
+  final String storyDocId;
+  final Map<String, dynamic> storyData;
+  const TikTokStoryViewerPage({super.key, required this.storyDocId, required this.storyData});
+
+  @override
+  State<TikTokStoryViewerPage> createState() => _TikTokStoryViewerPageState();
+}
+
+class _TikTokStoryViewerPageState extends State<TikTokStoryViewerPage> {
+  final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+  VideoPlayerController? _videoCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordView();
+    if (widget.storyData['type'] == 'video' && (widget.storyData['mediaUrl'] ?? '').isNotEmpty) {
+      _videoCtrl = VideoPlayerController.networkUrl(Uri.parse(widget.storyData['mediaUrl']))
+        ..initialize().then((_) {
+          if (mounted) {
+            setState(() {});
+            _videoCtrl!.play();
+            _videoCtrl!.setLooping(true);
+          }
+        });
+    }
+  }
+
+  Future<void> _recordView() async {
+    if (widget.storyData['uid'] == currentUid) return;
+    final myDoc = await FirebaseFirestore.instance.collection('users').doc(currentUid).get();
+    final showViews = myDoc.data()?['profileViewers'] ?? true;
+    if (showViews) {
+      await FirebaseFirestore.instance.collection('stories').doc(widget.storyDocId).update({
+        'viewers': FieldValue.arrayUnion([currentUid]),
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _videoCtrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final type = widget.storyData['type'] ?? 'text';
+    final mediaUrl = widget.storyData['mediaUrl'] ?? '';
+    final text = widget.storyData['text'] ?? '';
+    final userName = widget.storyData['userName'] ?? 'User';
+    final bool isMyStory = widget.storyData['uid'] == currentUid;
+    final List viewers = widget.storyData['viewers'] ?? [];
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(userName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        actions: [
+          if (isMyStory)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              onPressed: () async {
+                await FirebaseFirestore.instance.collection('stories').doc(widget.storyDocId).delete();
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
+        ],
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(
+            child: type == 'image' && mediaUrl.isNotEmpty
+                ? CachedNetworkImage(imageUrl: mediaUrl, fit: BoxFit.contain)
+                : type == 'video' && mediaUrl.isNotEmpty
+                    ? (_videoCtrl != null && _videoCtrl!.value.isInitialized
+                        ? AspectRatio(aspectRatio: _videoCtrl!.value.aspectRatio, child: VideoPlayer(_videoCtrl!))
+                        : const CircularProgressIndicator(color: Colors.white))
+                    : Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          text,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+          ),
+          if (isMyStory)
+            Positioned(
+              bottom: 24,
+              left: 20,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(20)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.visibility, color: Colors.white, size: 18),
+                    const SizedBox(width: 6),
+                    Text('${viewers.length} Views', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
