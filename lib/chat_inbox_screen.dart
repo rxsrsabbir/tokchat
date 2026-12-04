@@ -843,6 +843,7 @@ class _TikTokUserSearchPageState extends State<TikTokUserSearchPage> {
     );
   }
 }
+}
 class TikTokStoryViewerPage extends StatefulWidget {
   final String storyDocId;
   final Map<String, dynamic> storyData;
