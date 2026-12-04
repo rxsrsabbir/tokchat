@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'main.dart';
+import 'chat_inbox_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -191,7 +191,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// Settings & Privacy Page (Matching User's Screenshots without Red-Crossed Items)
 class TikTokSettingsPrivacyPage extends StatefulWidget {
   const TikTokSettingsPrivacyPage({super.key});
 
@@ -220,3 +219,6 @@ class _TikTokSettingsPrivacyPageState extends State<TikTokSettingsPrivacyPage> {
               obscureText: true,
               decoration: const InputDecoration(labelText: 'নতুন ৪ সংখ্যার PIN দিন', counterText: ''),
             ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: pin2Ctrl,
