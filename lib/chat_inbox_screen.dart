@@ -1,8 +1,8 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:video_player/video_player.dart';
@@ -15,6 +15,37 @@ Route _instantRoute(Widget page) {
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
   );
+}
+
+Future<String> uploadToCloudinary(File file, String fileName) async {
+  final uri = Uri.parse('https://cloudinary.com');
+  final boundary = '----TokChatBoundary${DateTime.now().millisecondsSinceEpoch}';
+  final client = HttpClient();
+  final request = await client.postUrl(uri);
+  request.headers.set(HttpHeaders.contentTypeHeader, 'multipart/form-data; boundary=$boundary');
+
+  final bytes = await file.readAsBytes();
+  final header = '--$boundary\r\n'
+      'Content-Disposition: form-data; name="upload_preset"\r\n\r\n'
+      'tokchat\r\n'
+      '--$boundary\r\n'
+      'Content-Disposition: form-data; name="file"; filename="$fileName"\r\n'
+      'Content-Type: application/octet-stream\r\n\r\n';
+  final footer = '\r\n--$boundary--\r\n';
+
+  request.add(utf8.encode(header));
+  request.add(bytes);
+  request.add(utf8.encode(footer));
+
+  final response = await request.close();
+  final respBody = await response.transform(utf8.decoder).join();
+  final jsonMap = jsonDecode(respBody) as Map<String, dynamic>;
+
+  if (response.statusCode == 200 && jsonMap['secure_url'] != null) {
+    return jsonMap['secure_url'].toString();
+  } else {
+    throw Exception(jsonMap['error']?['message'] ?? 'Upload failed (${response.statusCode})');
+  }
 }
 
 class MainHomeScreen extends StatefulWidget {
@@ -230,31 +261,3 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
               title: const Text('Photo from Gallery (গ্যালারি থেকে ছবি)', style: TextStyle(fontWeight: FontWeight.w600)),
               onTap: () {
                 Navigator.pop(context);
-                _uploadMediaStory(myName, myPhoto, isVideo: false);
-              },
-            ),
-            ListTile(
-              leading: const CircleAvatar(backgroundColor: Color(0xFFE0F7FA), child: Icon(Icons.videocam, color: Color(0xFF00B4D8))),
-              title: const Text('Video from Gallery (গ্যালারি থেকে ভিডিও)', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () {
-                Navigator.pop(context);
-                _uploadMediaStory(myName, myPhoto, isVideo: true);
-              },
-            ),
-            ListTile(
-              leading: const CircleAvatar(backgroundColor: Color(0xFFE8F5E9), child: Icon(Icons.text_fields, color: Colors.green)),
-              title: const Text('Text Story (লেখা স্টোরি)', style: TextStyle(fontWeight: FontWeight.w600)),
-              onTap: () {
-                Navigator.pop(context);
-                _openTextStoryDialog(myName, myPhoto);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _uploadMediaStory(String myName, String myPhoto, {required bool isVideo}) async {
-    final XFile? picked = isVideo
-        ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 1))
