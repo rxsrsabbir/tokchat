@@ -71,10 +71,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final bool isHomeTab = _selectedIndex == 0;
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
+      body: _pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
         currentIndex: _selectedIndex,
