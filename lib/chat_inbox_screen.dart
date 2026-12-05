@@ -76,11 +76,9 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         children: _pages,
       ),
       bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: isHomeTab
-            ? Colors.black
-            : (isDark ? const Color(0xFF121212) : Colors.white),
+        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
         currentIndex: _selectedIndex,
-        selectedItemColor: isHomeTab ? Colors.white : const Color(0xFFFE2C55),
+        selectedItemColor: const Color(0xFFFE2C55),
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         onTap: (index) {
