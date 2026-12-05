@@ -18,7 +18,7 @@ Route _instantRoute(Widget page) {
 }
 
 Future<String> uploadToCloudinary(File file, String fileName) async {
-  final uri = Uri.parse('https://cloudinary.com');
+  final uri = Uri.parse('https://api.cloudinary.com/v1_1/kqhcb8rr/auto/upload');
   final boundary = '----TokChatBoundary${DateTime.now().millisecondsSinceEpoch}';
   final client = HttpClient();
   final request = await client.postUrl(uri);
