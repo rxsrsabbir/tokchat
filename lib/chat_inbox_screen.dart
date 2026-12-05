@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:video_player/video_player.dart';
 import 'chat_room_screen.dart';
 import 'profile_screen.dart';
+import 'tiktok_home_screen.dart';
 
 Route _instantRoute(Widget page) {
   return PageRouteBuilder(
@@ -18,7 +19,7 @@ Route _instantRoute(Widget page) {
 }
 
 Future<String> uploadToCloudinary(File file, String fileName) async {
-  final uri = Uri.parse('https://api.cloudinary.com/v1_1/kqhcb8rr/auto/upload');
+  final uri = Uri.parse('https://cloudinary.com');
   final boundary = '----TokChatBoundary${DateTime.now().millisecondsSinceEpoch}';
   final client = HttpClient();
   final request = await client.postUrl(uri);
@@ -59,6 +60,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int _selectedIndex = 0;
 
   final List<Widget> _pages = const [
+    TikTokHomeScreen(),
     ChatInboxScreen(),
     ProfileScreen(),
   ];
@@ -66,15 +68,19 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isHomeTab = _selectedIndex == 0;
+
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
         children: _pages,
       ),
       bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+        backgroundColor: isHomeTab
+            ? Colors.black
+            : (isDark ? const Color(0xFF121212) : Colors.white),
         currentIndex: _selectedIndex,
-        selectedItemColor: const Color(0xFFFE2C55),
+        selectedItemColor: isHomeTab ? Colors.white : const Color(0xFFFE2C55),
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
         onTap: (index) {
@@ -83,6 +89,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           }
         },
         items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'Home'),
           BottomNavigationBarItem(icon: Icon(Icons.chat_bubble), label: 'Chat'),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
