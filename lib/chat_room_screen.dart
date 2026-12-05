@@ -40,7 +40,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     ids.sort();
     return ids.join('_');
   }
-
+late final Stream<QuerySnapshot> _messagesStream = FirebaseFirestore.instance.collection('chats').doc(chatRoomId).collection('messages').orderBy('timestamp', descending: true).snapshots();
   @override
   void dispose() {
     _audioRecorder.dispose();
@@ -332,12 +332,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     ),
                   Expanded(
                     child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('chats')
-                          .doc(chatRoomId)
-                          .collection('messages')
-                          .orderBy('timestamp', descending: true)
-                          .snapshots(),
+                      stream: _messagesStream,
                       builder: (context, snapshot) {
                         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
                         final msgs = snapshot.data!.docs;
