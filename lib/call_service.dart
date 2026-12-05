@@ -71,8 +71,8 @@ class CallController extends ChangeNotifier {
     final granted = await _requestCallPermissions(isVideo);
     if (!granted) return;
 
-    await _cleanup();
-    await _initRenderers();
+    try { await cleanup().timeout(const Duration(seconds: 2)); } catch (_) {}
+    try { await _initRenderers().timeout(const Duration(seconds: 2)); } catch (_) {}
 
     final senderDoc = await FirebaseFirestore.instance.collection('users').doc(sender.uid).get();
     final senderData = senderDoc.data() ?? {};
