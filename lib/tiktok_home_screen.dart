@@ -87,7 +87,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       })();
     ''';
     try { await _controller.runJavaScript(js); } catch (_) {}
-  }here
+  
 void _openShareSheet(String videoUrl) {
     showModalBottomSheet(
       context: context,
