@@ -121,7 +121,16 @@ class CallController extends ChangeNotifier {
       _listenDoc(doc.id, true);
     } catch (e) {
       debugPrint('Start Call Error: $e');
-      await endCall(doc.id);
+      activeCall = CallStateData(
+        callId: doc.id,
+        peerUid: receiverUid,
+        peerName: receiverName,
+        peerPhoto: receiverPhoto,
+        isVideo: isVideo,
+        isIncoming: false,
+        status: 'ringing',
+      );
+      notifyListeners();
     }
   }
 
