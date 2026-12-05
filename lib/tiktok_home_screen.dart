@@ -22,7 +22,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     super.initState();
     final cookieManager = WebViewCookieManager();
     if (cookieManager.platform is AndroidWebViewCookieManager) {
-      (cookieManager.platform as AndroidWebViewCookieManager).setAcceptThirdPartyCookies(true);
+      (cookieManager.platform as AndroidWebViewCookieManager).setAcceptThirdPartyCookies(_controller.platform,true);
     }
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -87,7 +87,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       })();
     ''';
     try { await _controller.runJavaScript(js); } catch (_) {}
-  
+  }
 void _openShareSheet(String videoUrl) {
     showModalBottomSheet(
       context: context,
