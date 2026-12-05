@@ -24,7 +24,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
-      ..setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36')
+      ..setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
       ..addJavaScriptChannel('TokChatShare', onMessageReceived: (msg) {
         if (msg.message.trim().isNotEmpty) _openShareSheet(msg.message.trim());
       })
@@ -49,20 +49,22 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       ac.setMediaPlaybackRequiresUserGesture(false);
       ac.setGeolocationPermissionsPromptCallbacks(onShowPrompt: (r) async => const GeolocationPermissionsResponse(allow: true, retain: true));
     }
-    _controller.loadRequest(Uri.parse('https://tiktok.com'));
+    _controller.loadRequest(Uri.parse('https://www.tiktok.com/foryou'));
   }
 
   Future<void> _injectCustomUI() async {
     const js = r'''
       (function() {
-        function nukeBottomNav() {
-          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]'].forEach(sel => {
-            document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); el.style.setProperty('height','0px','important'); });
+        function cleanUI() {
+          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[id*="login-modal"]','[class*="DivModalContainer"]'].forEach(sel => {
+            document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); });
           });
-          document.querySelectorAll('div, nav, footer').forEach(el => {
-            const r = el.getBoundingClientRect(), t = (el.innerText || '');
-            if (r.height > 30 && r.height < 95 && r.bottom >= window.innerHeight - 15 && (t.includes('Discover') || t.includes('Inbox'))) {
-              el.style.setProperty('display','none','important'); el.style.setProperty('height','0px','important');
+          document.querySelectorAll('div').forEach(el => {
+            const t = (el.innerText || '');
+            if (t.includes('Get the full app experience') || t.includes('Open TikTok')) {
+              const closeBtn = el.querySelector('svg, [aria-label="Close"], [data-e2e="modal-close-inner-button"]');
+              if (closeBtn && closeBtn.parentElement) closeBtn.parentElement.click();
+              if (el.style.position === 'fixed') el.style.setProperty('display','none','important');
             }
           });
           document.querySelectorAll('button, a').forEach(el => {
@@ -70,8 +72,8 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
             if (t === 'Continue in browser' || t === 'Not now') el.click();
           });
         }
-        nukeBottomNav();
-        if (!window.__tcTimer) window.__tcTimer = setInterval(nukeBottomNav, 500);
+        cleanUI();
+        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 400);
         if (window.__tcInit) return;
         window.__tcInit = true;
         document.addEventListener('click', function(e) {
@@ -89,6 +91,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     ''';
     try { await _controller.runJavaScript(js); } catch (_) {}
   }
+  
 void _openShareSheet(String videoUrl) {
     showModalBottomSheet(
       context: context,
