@@ -22,7 +22,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     super.initState();
     final cookieManager = WebViewCookieManager();
     if (cookieManager.platform is AndroidWebViewCookieManager) {
-      (cookieManager.platform as AndroidWebViewCookieManager).setAcceptThirdPartyCookies(_controller.platform,true);
+      (cookieManager.platform as AndroidWebViewCookieManager).setAcceptThirdPartyCookies(_controller.platform as AndroidWebViewController, true);
     }
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
