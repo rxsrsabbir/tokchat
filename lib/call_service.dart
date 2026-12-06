@@ -216,6 +216,7 @@ class CallController extends ChangeNotifier {
       await _setupMedia(isVideo);
       await Helper.setSpeakerphoneOn(isSpeakerOn);
       await _setupPC(doc, false);
+       _listenIce(doc, 'callerCandidates');
       await _pc!.setRemoteDescription(RTCSessionDescription(offer['sdp'], offer['type']));
       _hasRemoteDesc = true;
       for (final c in _iceQueue) {
@@ -232,7 +233,7 @@ class CallController extends ChangeNotifier {
         'answer': {'sdp': ans.sdp, 'type': ans.type},
         'acceptedAt': FieldValue.serverTimestamp(),
       });
-      _listenIce(doc, 'callerCandidates');
+      
       _setConnected();
     } catch (e) {
       debugPrint('Accept Call Error: $e');
