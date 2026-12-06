@@ -42,34 +42,32 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       ));
     final cookieManager = WebViewCookieManager();
     if (cookieManager.platform is AndroidWebViewCookieManager) {
-      (cookieManager.platform as AndroidWebViewCookieManager).setAcceptThirdPartyCookies(_controller.platform as AndroidWebViewController, true);
+      (cookieManager.platform as AndroidWebViewController).setAcceptThirdPartyCookies(_controller.platform as AndroidWebViewController, true);
     }
     if (_controller.platform is AndroidWebViewController) {
       final ac = _controller.platform as AndroidWebViewController;
       ac.setMediaPlaybackRequiresUserGesture(false);
+      ac.enableZoom(true);
       ac.setGeolocationPermissionsPromptCallbacks(onShowPrompt: (r) async => const GeolocationPermissionsResponse(allow: true, retain: true));
     }
-    _controller.loadRequest(Uri.parse('https://www.tiktok.com/foryou'));
+    _controller.loadRequest(Uri.parse('https://tiktok.com'));
   }
 
   Future<void> _injectCustomUI() async {
     const js = r'''
       (function() {
+        function fitFullScreen() {
+          let meta = document.querySelector('meta[name="viewport"]');
+          if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
+          meta.content = 'width=430, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
+          if (window.scrollX === 0) window.scrollTo(72, 0);
+        }
+        fitFullScreen();
+        setTimeout(fitFullScreen, 800);
+        setTimeout(fitFullScreen, 2000);
         function cleanUI() {
-          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[id*="login-modal"]','[class*="DivModalContainer"]'].forEach(sel => {
+          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]'].forEach(sel => {
             document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); });
-          });
-          document.querySelectorAll('div').forEach(el => {
-            const t = (el.innerText || '');
-            if (t.includes('Get the full app experience') || t.includes('Open TikTok')) {
-              const closeBtn = el.querySelector('svg, [aria-label="Close"], [data-e2e="modal-close-inner-button"]');
-              if (closeBtn && closeBtn.parentElement) closeBtn.parentElement.click();
-              if (el.style.position === 'fixed') el.style.setProperty('display','none','important');
-            }
-          });
-          document.querySelectorAll('button, a').forEach(el => {
-            const t = (el.innerText || '').trim();
-            if (t === 'Continue in browser' || t === 'Not now') el.click();
           });
         }
         cleanUI();
