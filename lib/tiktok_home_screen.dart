@@ -47,7 +47,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       ac.enableZoom(true);
       ac.setGeolocationPermissionsPromptCallbacks(onShowPrompt: (r) async => const GeolocationPermissionsResponse(allow: true, retain: true));
     }
-    _controller.loadRequest(Uri.parse('https://tiktok.com/foryou));
+    _controller.loadRequest(Uri.parse('https://tiktok.com/foryou'));
   }
 
   Future<void> _injectCustomUI() async {
