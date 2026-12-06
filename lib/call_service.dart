@@ -337,6 +337,8 @@ class CallController extends ChangeNotifier {
     _pc!.onConnectionState = (s) {
       if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected) _setConnected();
     };
+  }
+  
   void _listenDoc(String id, bool isCaller) {
     _docSub?.cancel();
     _docSub = FirebaseFirestore.instance.collection('calls').doc(id).snapshots().listen((snap) async {
