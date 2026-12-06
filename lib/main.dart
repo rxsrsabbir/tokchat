@@ -34,6 +34,7 @@ class TokChatApp extends StatelessWidget {
       builder: (context, currentMode, _) {
         return MaterialApp(
           title: 'TokChat',
+          builder: (context, child) => CallOverlayWrapper(child: child!),
           debugShowCheckedModeBanner: false,
           themeMode: currentMode,
           theme: ThemeData(
@@ -165,7 +166,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55))));
     }
     if (!isLocked) {
-      return CallOverlayWrapper(child: MainHomeScreen());
+      return const MainHomeScreen();
     }
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
