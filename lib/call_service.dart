@@ -36,26 +36,27 @@ class CallController extends ChangeNotifier {
 
   static const _rtcConfig = {
     'iceServers': [
-      {'urls': 'stun:stun.l.' + 'google.com:19302'},
-      {'urls': 'stun:stun1.l.' + 'google.com:19302'},
+      
+      {'urls': 'stun:stun.relay.metered.ca:80'},
       {
-        'urls': [
-          'turn:openrelay.' + 'metered.ca:80',
-          'turn:openrelay.' + 'metered.ca:443',
-          'turn:openrelay.' + 'metered.ca:443?transport=tcp',
-        ],
-        'username': 'openrelayproject',
-        'credential': 'openrelayproject',
+        'urls': 'turn:global.relay.metered.ca:80',
+        'username': 'bee8efe063cede6d54b6b93f',
+        'credential': 'S/vRB7J/3lxZjIKp',
       },
       {
-        'urls': 'turn:a.relay.' + 'metered.ca:80',
-        'username': 'e8dd65b92f62d3e36cafe59e',
-        'credential': 'uWdWNcQs2Te6ND73',
+        'urls': 'turn:global.relay.metered.ca:80?transport=tcp',
+        'username': 'bee8efe063cede6d54b6b93f',
+        'credential': 'S/vRB7J/3lxZjIKp',
       },
       {
-        'urls': 'turn:a.relay.' + 'metered.ca:443?transport=tcp',
-        'username': 'e8dd65b92f62d3e36cafe59e',
-        'credential': 'uWdWNcQs2Te6ND73',
+        'urls': 'turn:global.relay.metered.ca:443',
+        'username': 'bee8efe063cede6d54b6b93f',
+        'credential': 'S/vRB7J/3lxZjIKp',
+      },
+      {
+        'urls': 'turns:global.relay.metered.ca:443?transport=tcp',
+        'username': 'bee8efe063cede6d54b6b93f',
+        'credential': 'S/vRB7J/3lxZjIKp',
       },
     ],
     'sdpSemantics': 'unified-plan',
