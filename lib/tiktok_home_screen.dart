@@ -47,7 +47,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
       ac.enableZoom(true);
       ac.setGeolocationPermissionsPromptCallbacks(onShowPrompt: (r) async => const GeolocationPermissionsResponse(allow: true, retain: true));
     }
-    _controller.loadRequest(Uri.parse('https://tiktok.com'));
+    _controller.loadRequest(Uri.parse('https://tiktok.com/foryou));
   }
 
   Future<void> _injectCustomUI() async {
@@ -56,8 +56,8 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
         function fitFullScreen() {
           let meta = document.querySelector('meta[name="viewport"]');
           if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
-          meta.content = 'width=430, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
-          if (window.scrollX === 0) window.scrollTo(72, 0);
+          meta.content = width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
+          
         }
         fitFullScreen();
         setTimeout(fitFullScreen, 800);
@@ -68,7 +68,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
           });
         }
         cleanUI();
-        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 400);
+        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 2000);
         if (window.__tcInit) return;
         window.__tcInit = true;
         document.addEventListener('click', function(e) {
