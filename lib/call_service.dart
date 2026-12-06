@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
-
+import 'package:audioplayers/audioplayers.dart';
 class CallStateData {
   final String callId, peerUid, peerName, peerPhoto, status;
   final bool isVideo, isIncoming;
@@ -28,6 +28,7 @@ class CallController extends ChangeNotifier {
   final RTCVideoRenderer remoteRenderer = RTCVideoRenderer();
   bool _renderersReady = false, _hasRemoteDesc = false, _disposing = false;
   StreamSubscription? _callSub, _docSub, _iceSub;
+  final AudioPlayer _ringtonePlayer = AudioPlayer();
   final List<RTCIceCandidate> _iceQueue = [];
   CallStateData? activeCall;
   bool isMuted = false, isSpeakerOn = true, isCameraOff = false;
@@ -166,6 +167,17 @@ class CallController extends ChangeNotifier {
       if (activeCall != null) return;
       for (final d in snap.docs) {
         final data = d.data();
+        _ringtonePlayer.setReleaseMode(ReleaseMode.loop);
+_ringtonePlayer.play(
+  BytesSource(
+    Uint8List.fromList([
+      82,73,70,70,36,8,0,0,87,65,86,69,102,109,116,32,
+      16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,
+      100,97,116,97,0,8,0,0,
+      ...List.generate(2048, (i) => (i % 20 < 10) ? 200 : 50),
+    ]),
+  ),
+);
         activeCall = CallStateData(
           callId: d.id,
           peerUid: '${data['callerUid'] ?? ''}',
@@ -182,6 +194,7 @@ class CallController extends ChangeNotifier {
     });
   }
   Future<void> acceptCall(String callId) async {
+    try { await _ringtonePlayer.stop(); } catch (_) {}
     final doc = FirebaseFirestore.instance.collection('calls').doc(callId);
     final snap = await doc.get();
     if (!snap.exists) return;
@@ -268,6 +281,7 @@ class CallController extends ChangeNotifier {
   }
 
   Future<void> declineCall(String callId) async {
+    try { await _ringtonePlayer.stop(); } catch (_) {}
     final current = activeCall;
     try {
       await FirebaseFirestore.instance.collection('calls').doc(callId).update({
