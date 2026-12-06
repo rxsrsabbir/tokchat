@@ -40,10 +40,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
           if (mounted) setState(() => _isLoading = false);
         },
       ));
-    final cookieManager = WebViewCookieManager();
-    if (cookieManager.platform is AndroidWebViewCookieManager) {
-      (cookieManager.platform as AndroidWebViewController).setAcceptThirdPartyCookies(_controller.platform as AndroidWebViewController, true);
-    }
+  
     if (_controller.platform is AndroidWebViewController) {
       final ac = _controller.platform as AndroidWebViewController;
       ac.setMediaPlaybackRequiresUserGesture(false);
