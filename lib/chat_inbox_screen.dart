@@ -632,9 +632,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
             final List archivedChats = userData['archivedChats'] ?? [];
             final List blockedUsers = userData['blockedUsers'] ?? [];
             final List pinnedChats = userData['pinnedChats'] ?? [];
-            final String dmPrivacy = (userData['dmPrivacy'] ?? 'Everyone').toString();
-
-            if (!_initialChatLoaded) {
+            final String dmPrivacy = (userData['directMessages'] ?? 'Everyone').toString();          if (!_initialChatLoaded) {
               for (var doc in chatSnap.data!.docs) {
                 final d = doc.data() as Map<String, dynamic>;
                 _notifiedMsgIds.add('${doc.id}_${d['lastMessageTime']}');
