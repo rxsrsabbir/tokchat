@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'chat_room_screen.dart';
 import 'profile_screen.dart';
 import 'tiktok_home_screen.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 Route _instantRoute(Widget page) {
   return PageRouteBuilder(
@@ -71,7 +72,10 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
     final bool isHomeTab = _selectedIndex == 0;
 
     return Scaffold(
-      body: _pages[_selectedIndex],
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: _pages,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
         currentIndex: _selectedIndex,
@@ -105,6 +109,25 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   final String currentUid = FirebaseAuth.instance.currentUser!.uid;
   final ImagePicker _picker = ImagePicker();
   bool isUploadingStory = false;
+  final Set<String> _notifiedMsgIds = {};
+  bool _initialChatLoaded = false;
+
+  Future<void> _showMessageNotification(String senderName, String msgText) async {
+    const androidDetails = AndroidNotificationDetails(
+      'tokchat_messages',
+      'TokChat Messages',
+      channelDescription: 'Incoming chat messages',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+    );
+    await FlutterLocalNotificationsPlugin().show(
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      senderName,
+      msgText,
+      const NotificationDetails(android: androidDetails),
+    );
+  }
 
   void _openActiveStatusSheet(String currentOption, String myPhoto) {
     String tempChoice = currentOption;
@@ -377,7 +400,50 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Inbox', style: TextStyle(fontWeight: FontWeight.bold)),
+            centerTitle: true,
+        title: StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+          builder: (context, snap) {
+            final uData = snap.data?.data() as Map<String, dynamic>? ?? {};
+            final status = (uData['activeVisibility'] ?? 'Public').toString();
+            final photo = (uData['photoUrl'] ?? '').toString();
+            final isActive = status != 'No one';
+            return GestureDetector(
+              onTap: () => _openActiveStatusSheet(status, photo),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: isActive ? const Color(0xFF00C853) : Colors.grey,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isActive ? 'Active ($status)' : 'Offline',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? Colors.white70 : Colors.black54),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.search),
@@ -509,7 +575,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: Row(
-                  children: ['Main', 'Requests', 'Unread', 'Starred'].map((tab) {
+                  children: ['Main', 'Requests'].map((tab) {
                     bool isSelected = selectedTab == tab;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -562,21 +628,54 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                       return const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55)));
                     }
 
-                    final allChats = chatSnap.data!.docs.where((doc) {
-                      final cData = doc.data() as Map<String, dynamic>;
-                      final List parts = cData['participants'] ?? [];
-                      final peerId = parts.firstWhere((id) => id != currentUid, orElse: () => '');
-                      if (peerId.isEmpty) return false;
+                    final List mutedChats = userData['mutedChats'] ?? [];
+            final List archivedChats = userData['archivedChats'] ?? [];
+            final List blockedUsers = userData['blockedUsers'] ?? [];
+            final List pinnedChats = userData['pinnedChats'] ?? [];
+            final String dmPrivacy = (userData['dmPrivacy'] ?? 'Everyone').toString();
 
-                      final bool isStarred = starredChats.contains(doc.id);
-                      final bool isUnread = cData['unreadBy_$currentUid'] == true;
-                      final bool isFollowingPeer = myFollowing.contains(peerId);
+            if (!_initialChatLoaded) {
+              for (var doc in chatSnap.data!.docs) {
+                final d = doc.data() as Map<String, dynamic>;
+                _notifiedMsgIds.add('${doc.id}_${d['lastMessageTime']}');
+              }
+              _initialChatLoaded = true;
+            } else {
+              for (var doc in chatSnap.data!.docs) {
+                final d = doc.data() as Map<String, dynamic>;
+                final key = '${doc.id}_${d['lastMessageTime']}';
+                final senderId = (d['lastSenderId'] ?? '').toString();
+                if (!_notifiedMsgIds.contains(key) &&
+                    senderId.isNotEmpty &&
+                    senderId != currentUid &&
+                    !mutedChats.contains(doc.id) &&
+                    !blockedUsers.contains(senderId)) {
+                  _notifiedMsgIds.add(key);
+                  _showMessageNotification('New Message', (d['lastMessage'] ?? 'Sent a message').toString());
+                }
+              }
+            }
 
-                      if (selectedTab == 'Starred') return isStarred;
-                      if (selectedTab == 'Unread') return isUnread;
-                      if (selectedTab == 'Requests') return !isFollowingPeer;
-                      return isFollowingPeer || cData['lastSenderId'] == currentUid;
-                    }).toList();
+            final allChats = chatSnap.data!.docs.where((doc) {
+              final cData = doc.data() as Map<String, dynamic>;
+              final List parts = cData['participants'] ?? [];
+              final String peerId = parts.firstWhere((id) => id != currentUid, orElse: () => '');
+              if (peerId.isEmpty || blockedUsers.contains(peerId)) return false;
+              if (archivedChats.contains(doc.id)) return false;
+
+              final bool isFollowingPeer = myFollowing.contains(peerId);
+              final bool sentByMe = cData['lastSenderId'] == currentUid;
+              final bool isRequest = dmPrivacy != 'Everyone' && !isFollowingPeer && !sentByMe;
+
+              if (selectedTab == 'Requests') return isRequest;
+              return !isRequest;
+            }).toList();
+
+            allChats.sort((a, b) {
+              final aPinned = pinnedChats.contains(a.id) ? 0 : 1;
+              final bPinned = pinnedChats.contains(b.id) ? 0 : 1;
+              return aPinned.compareTo(bPinned);
+            });
 
                     if (allChats.isEmpty) {
                       return Center(
@@ -605,7 +704,10 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                       );
                     }
 
-                    return ListView.builder(
+                    return RefreshIndicator(
+              color: const Color(0xFFFE2C55),
+              onRefresh: () async => setState(() {}),
+              child: ListView.builder(
                       itemCount: allChats.length,
                       itemBuilder: (context, index) {
                         final chatDoc = allChats[index];
@@ -679,14 +781,80 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                               trailing: isUnread
                                   ? const CircleAvatar(radius: 5, backgroundColor: Color(0xFFFE2C55))
                                   : null,
-                              onLongPress: () async {
-                                final userRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
-                                if (isStarred) {
-                                  await userRef.update({'starredChats': FieldValue.arrayRemove([chatDoc.id])});
-                                } else {
-                                  await userRef.update({'starredChats': FieldValue.arrayUnion([chatDoc.id])});
-                                }
-                              },
+                              onLongPress: () {
+                final List mutedChats = userData['mutedChats'] ?? [];
+                final List archivedChats = userData['archivedChats'] ?? [];
+                final List pinnedChats = userData['pinnedChats'] ?? [];
+                final isMuted = mutedChats.contains(chatDoc.id);
+                final isPinned = pinnedChats.contains(chatDoc.id);
+                final userRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
+
+                showModalBottomSheet(
+                  context: context,
+                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.archive_outlined),
+                          title: const Text('Archive'),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await userRef.update({'archivedChats': FieldValue.arrayUnion([chatDoc.id])});
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(isPinned ? Icons.push_pin : Icons.push_pin_outlined),
+                          title: Text(isPinned ? 'Unpin' : 'Pin'),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await userRef.update({
+                              'pinnedChats': isPinned ? FieldValue.arrayRemove([chatDoc.id]) : FieldValue.arrayUnion([chatDoc.id])
+                            });
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(isMuted ? Icons.notifications_active_outlined : Icons.notifications_off_outlined),
+                          title: Text(isMuted ? 'Unmute' : 'Mute'),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await userRef.update({
+                              'mutedChats': isMuted ? FieldValue.arrayRemove([chatDoc.id]) : FieldValue.arrayUnion([chatDoc.id])
+                            });
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(isStarred ? Icons.star : Icons.star_border, color: Colors.amber),
+                          title: Text(isStarred ? 'Unstar' : 'Star'),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await userRef.update({
+                              'starredChats': isStarred ? FieldValue.arrayRemove([chatDoc.id]) : FieldValue.arrayUnion([chatDoc.id])
+                            });
+                          },
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.delete_outline, color: Colors.red),
+                          title: const Text('Delete', style: TextStyle(color: Colors.red)),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await FirebaseFirestore.instance.collection('chats').doc(chatDoc.id).delete();
+                          },
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.block, color: Colors.red),
+                          title: const Text('Block', style: TextStyle(color: Colors.red)),
+                          onTap: () async {
+                            Navigator.pop(ctx);
+                            await userRef.update({'blockedUsers': FieldValue.arrayUnion([peerId])});
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
                               onTap: () async {
                                 await FirebaseFirestore.instance
                                     .collection('chats')
@@ -704,6 +872,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                         );
                       },
                     );
+                      );
                   },
                 ),
               ),
@@ -822,7 +991,10 @@ class _TikTokUserSearchPageState extends State<TikTokUserSearchPage> {
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                           ),
                           onPressed: () => _toggleFollow(targetUid, isFollowing),
-                          child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          child: Text(
+                          isFollowing ? 'Following' : (myFollowers.contains(targetUid) ? 'Follow back' : 'Follow'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
                         ),
                         const SizedBox(width: 6),
                         OutlinedButton(
