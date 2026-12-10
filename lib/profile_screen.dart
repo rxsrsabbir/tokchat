@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -40,6 +41,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SnackBar(content: Text('Profile link copied: $link ✅'), duration: const Duration(seconds: 2)),
     );
   }
+  void _openPenActionSheet(Map<String, dynamic> data, String username) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Edit profile'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openEditProfilePage(data);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Share profile'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _shareProfileLink(username);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uploadProfileStory(Map<String, dynamic> userData) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (picked == null) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Uploading story...')));
+    try {
+      final ref = FirebaseStorage.instance
+          .ref()
+          .child('stories')
+          .child('${currentUid}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await ref.putFile(File(picked.path));
+      final url = await ref.getDownloadURL();
+      await FirebaseFirestore.instance.collection('stories').add({
+        'uid': currentUid,
+        'userName': userData['name'] ?? 'User',
+        'userPhoto': userData['photoUrl'] ?? '',
+        'mediaUrl': url,
+        'type': 'image',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Story posted!')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,133 +122,249 @@ class _ProfileScreenState extends State<ProfileScreen> {
         List following = data['following'] ?? [];
 
         return Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.menu, size: 28),
-                onPressed: _openSettingsPage,
-              ),
-            ],
-          ),
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                if (coverUrl.isNotEmpty)
-                  SizedBox(
-                    height: 130,
-                    width: double.infinity,
-                    child: CachedNetworkImage(imageUrl: coverUrl, fit: BoxFit.cover),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        alignment: Alignment.center,
-                        children: [
-                          CircleAvatar(
-                            radius: 48,
-                            backgroundColor: const Color(0xFFFE2C55),
-                            backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
-                            child: photoUrl.isEmpty ? const Icon(Icons.person, size: 50, color: Colors.white) : null,
+            backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+            body: RefreshIndicator(
+              color: const Color(0xFFFE2C55),
+              onRefresh: () async => setState(() {}),
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Stack(
+                      children: [
+                        Container(
+                          height: 175,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.grey.shade900 : Colors.grey.shade300,
+                            image: coverUrl.isNotEmpty
+                                ? DecorationImage(
+                                    image: CachedNetworkImageProvider(coverUrl),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null,
                           ),
-                          Positioned(
-                            top: -12,
-                            right: -28,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 5)],
-                              ),
-                              child: Text(
-                                note,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      GestureDetector(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: username));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Username copied: $username'), duration: const Duration(seconds: 1)),
-                          );
-                        },
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)),
-                            const SizedBox(width: 6),
-                            const Icon(Icons.copy_rounded, size: 15, color: Colors.grey),
-                          ],
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                        SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                GestureDetector(
+                                  onTap: () => _openPenActionSheet(data, username),
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black45,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.edit, color: Colors.white, size: 18),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(builder: (_) => const ProfileViewsPage()),
+                                        );
+                                      },
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black45,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.visibility_outlined, color: Colors.white, size: 19),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    GestureDetector(
+                                      onTap: _openSettingsPage,
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: Colors.black45,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.menu, color: Colors.white, size: 22),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Column(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                              const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    GestureDetector(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(text: username));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Username copied: $username'),
+                                            duration: const Duration(seconds: 2),
+                                          ),
+                                        );
+                                      },
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(username, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                                          const SizedBox(width: 5),
+                                          const Icon(Icons.copy_rounded, size: 14, color: Colors.grey),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Row(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => FollowListPage(
+                                                  userId: currentUid,
+                                                  title: 'Following',
+                                                  isFollowers: false,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                '${following.length}',
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 18),
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) => FollowListPage(
+                                                  userId: currentUid,
+                                                  title: 'Followers',
+                                                  isFollowers: true,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                '${followers.length}',
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 44,
+                                    backgroundColor: const Color(0xFFFE2C55),
+                                    backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
+                                    child: photoUrl.isEmpty
+                                        ? const Icon(Icons.person, size: 46, color: Colors.white)
+                                        : null,
+                                  ),
+                                  if (note.isNotEmpty)
+                                    Positioned(
+                                      top: -14,
+                                      left: -10,
+                                      right: -10,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                                          borderRadius: BorderRadius.circular(14),
+                                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 6)],
+                                        ),
+                                        child: Text(
+                                          note,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                                        ),
+                                      ),
+                                    ),
+                                  Positioned(
+                                    bottom: 0,
+                                    right: 0,
+                                    child: GestureDetector(
+                                      onTap: () => _uploadProfileStory(data),
+                                      child: Container(
+                                        width: 26,
+                                        height: 26,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF20D5EC),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: isDark ? const Color(0xFF121212) : Colors.white,
+                                            width: 2.5,
+                                          ),
+                                        ),
+                                        child: const Icon(Icons.add, color: Colors.white, size: 17),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
-                          const SizedBox(width: 32),
-                          Column(
-                            children: [
-                              Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                              const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                            ],
-                          ),
+                          if (bio.isNotEmpty && bio != 'Owner') ...[
+                            const SizedBox(height: 14),
+                            Text(bio, style: const TextStyle(fontSize: 14)),
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            onPressed: () => _openEditProfilePage(data),
-                            child: Text('Edit profile', style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.bold)),
-                          ),
-                          const SizedBox(width: 10),
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: isDark ? Colors.white24 : Colors.black26),
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
-                            onPressed: () => _shareProfileLink(username),
-                            child: Text('Share profile', style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
-    );
+          );
   }
 }
 
@@ -991,6 +1168,155 @@ class TikTokBlockedAccountsPage extends StatelessWidget {
                     ),
                   );
                 },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+      class ProfileViewsPage extends StatelessWidget {
+  const ProfileViewsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final currentUid = FirebaseAuth.instance.currentUser!.uid;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile views', style: TextStyle(fontWeight: FontWeight.bold))),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final data = snap.data!.data() as Map<String, dynamic>? ?? {};
+          final List viewers = data['profileViewers'] ?? [];
+          if (viewers.isEmpty) {
+            return const Center(child: Text('এখনো কেউ আপনার প্রোফাইল ভিউ করেনি।', style: TextStyle(color: Colors.grey)));
+          }
+          return ListView.builder(
+            itemCount: viewers.length,
+            itemBuilder: (context, i) {
+              final vid = viewers[i].toString();
+              return FutureBuilder<DocumentSnapshot>(
+                future: FirebaseFirestore.instance.collection('users').doc(vid).get(),
+                builder: (context, uSnap) {
+                  final u = uSnap.data?.data() as Map<String, dynamic>? ?? {};
+                  final name = (u['name'] ?? 'User').toString();
+                  final photo = (u['photoUrl'] ?? '').toString();
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
+                      child: photo.isEmpty ? const Icon(Icons.person) : null,
+                    ),
+                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text((u['username'] ?? '@user').toString()),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class FollowListPage extends StatelessWidget {
+  final String userId;
+  final String title;
+  final bool isFollowers;
+
+  const FollowListPage({super.key, required this.userId, required this.title, required this.isFollowers});
+
+  @override
+  Widget build(BuildContext context) {
+    final currentUid = FirebaseAuth.instance.currentUser!.uid;
+    return Scaffold(
+      appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance.collection('users').doc(userId).snapshots(),
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final targetData = snap.data!.data() as Map<String, dynamic>? ?? {};
+          final String privacy = (targetData['followingListVisibility'] ?? 'Everyone').toString();
+          final List targetFollowers = targetData['followers'] ?? [];
+          final List targetFollowing = targetData['following'] ?? [];
+
+          if (!isFollowers && userId != currentUid) {
+            if (privacy == 'Only me') {
+              return const Center(child: Text('এই ইউজারের ফলোয়িং লিস্ট প্রাইভেট করা আছে।', style: TextStyle(color: Colors.grey)));
+            }
+            if (privacy == 'Friends' && !(targetFollowers.contains(currentUid) && targetFollowing.contains(currentUid))) {
+              return const Center(child: Text('শুধুমাত্র ফ্রেন্ডরা ফলোয়িং লিস্ট দেখতে পারবে।', style: TextStyle(color: Colors.grey)));
+            }
+          }
+
+          final List listIds = isFollowers ? targetFollowers : targetFollowing;
+          if (listIds.isEmpty) {
+            return Center(child: Text('কোনো $title নেই।', style: const TextStyle(color: Colors.grey)));
+          }
+
+          return StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').doc(currentUid).snapshots(),
+            builder: (context, mySnap) {
+              final myData = mySnap.data?.data() as Map<String, dynamic>? ?? {};
+              final List myFollowing = myData['following'] ?? [];
+              final List myFollowers = myData['followers'] ?? [];
+
+              return RefreshIndicator(
+                color: const Color(0xFFFE2C55),
+                onRefresh: () async {},
+                child: ListView.builder(
+                  itemCount: listIds.length,
+                  itemBuilder: (context, i) {
+                    final uid = listIds[i].toString();
+                    return FutureBuilder<DocumentSnapshot>(
+                      future: FirebaseFirestore.instance.collection('users').doc(uid).get(),
+                      builder: (context, uSnap) {
+                        final u = uSnap.data?.data() as Map<String, dynamic>? ?? {};
+                        final name = (u['name'] ?? 'User').toString();
+                        final username = (u['username'] ?? '@user').toString();
+                        final photo = (u['photoUrl'] ?? '').toString();
+                        final bool isFollowing = myFollowing.contains(uid);
+                        final bool isFollowBack = !isFollowing && myFollowers.contains(uid);
+
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
+                            child: photo.isEmpty ? const Icon(Icons.person) : null,
+                          ),
+                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text(username),
+                          trailing: uid == currentUid
+                              ? null
+                              : ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: isFollowing ? Colors.grey.shade300 : const Color(0xFFFE2C55),
+                                    foregroundColor: isFollowing ? Colors.black : Colors.white,
+                                  ),
+                                  onPressed: () async {
+                                    final myRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
+                                    final targetRef = FirebaseFirestore.instance.collection('users').doc(uid);
+                                    if (isFollowing) {
+                                      await myRef.update({'following': FieldValue.arrayRemove([uid])});
+                                      await targetRef.update({'followers': FieldValue.arrayRemove([currentUid])});
+                                    } else {
+                                      await myRef.update({'following': FieldValue.arrayUnion([uid])});
+                                      await targetRef.update({'followers': FieldValue.arrayUnion([currentUid])});
+                                      if (isFollowBack && context.mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('$name-কে Follow back করা হয়েছে!')),
+                                        );
+                                      }
+                                    }
+                                  },
+                                  child: Text(isFollowing ? 'Following' : (isFollowBack ? 'Follow back' : 'Follow')),
+                                ),
+                        );
+                      },
+                    );
+                  },
+                ),
               );
             },
           );
