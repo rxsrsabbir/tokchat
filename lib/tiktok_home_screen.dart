@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -16,10 +17,19 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
   late final WebViewController _controller;
   bool _isLoading = true;
   final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+  String _appLogoBase64 = '';
 
   @override
   void initState() {
     super.initState();
+    DefaultAssetBundle.of(context).load('ic_launcher.png').then((data) {
+      if (mounted) {
+        setState(() {
+          _appLogoBase64 = 'data:image/png;base64,${base64Encode(data.buffer.asUint8List())}';
+        });
+        _injectCustomUI();
+      }
+    });
     
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -51,24 +61,47 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
   }
 
   Future<void> _injectCustomUI() async {
-    const js = r'''
+    final logoUrl = _appLogoBase64;
+    final js = '''
       (function() {
         function fitFullScreen() {
           let meta = document.querySelector('meta[name="viewport"]');
           if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
-          meta.content = width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
-          
+          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
         }
         fitFullScreen();
-        setTimeout(fitFullScreen, 800);
-        setTimeout(fitFullScreen, 2000);
         function cleanUI() {
-          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]'].forEach(sel => {
+          [
+            '[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]',
+            '[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]',
+            '[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]',
+            '[data-e2e="arrow-up"]','[data-e2e="arrow-down"]',
+            '[class*="DivFeedNavigation"]','[class*="FeedNavigation"]',
+            'button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]'
+          ].forEach(sel => {
             document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); });
           });
+
+          const logoData = "$logoUrl";
+          if (logoData && !document.getElementById('tokchat-collab-badge')) {
+            const sideNav = document.querySelector('[data-e2e="nav-side-container"], [class*="DivSideNavContainer"], aside');
+            if (sideNav) {
+              const badge = document.createElement('div');
+              badge.id = 'tokchat-collab-badge';
+              badge.style.cssText = 'display:flex;flex-direction:column;align-items:center;margin:4px 0 14px 0;z-index:9999;';
+              badge.innerHTML = '<span style="color:#fff;font-size:15px;font-weight:bold;line-height:1;margin-bottom:6px;">×</span>' +
+                '<img src="' + logoData + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;" />';
+              const firstChild = sideNav.firstElementChild;
+              if (firstChild && firstChild.nextSibling) {
+                sideNav.insertBefore(badge, firstChild.nextSibling);
+              } else {
+                sideNav.prepend(badge);
+              }
+            }
+          }
         }
         cleanUI();
-        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 2000);
+        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1500);
         if (window.__tcInit) return;
         window.__tcInit = true;
         document.addEventListener('click', function(e) {
@@ -170,10 +203,26 @@ void _openShareSheet(String videoUrl) {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
           child: Stack(children: [
             WebViewWidget(controller: _controller),
             if (_isLoading) const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55))),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: () async {
+                  setState(() => _isLoading = true);
+                  await _controller.reload();
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(20)),
+                  child: const Icon(Icons.refresh, color: Colors.white70, size: 18),
+                ),
+              ),
+            ),
           ]),
         ),
       ),
