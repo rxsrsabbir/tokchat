@@ -1004,7 +1004,7 @@ class _TikTokEditProfilePageState extends State<TikTokEditProfilePage> {
   }
 }
 class TikTokDisplaySettingsPage extends StatefulWidget {
-  const TikTokDisplaySettingsPage({super.key});
+  const TikTokDisplaySettingsPage({Key? key}) : super(key: key);
 
   @override
   State<TikTokDisplaySettingsPage> createState() => _TikTokDisplaySettingsPageState();
@@ -1053,7 +1053,7 @@ class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
         ),
       ),
     );
-  }
+  
 
   Widget _themeOptionCard({required String label, required bool isDarkPreview, required bool isSelected, required VoidCallback onTap}) {
     return GestureDetector(
@@ -1081,7 +1081,7 @@ class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
 }
 
 class TikTokBlockedAccountsPage extends StatelessWidget {
-  const TikTokBlockedAccountsPage({super.key});
+  const TikTokBlockedAccountsPage({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
