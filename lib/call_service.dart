@@ -6,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 class CallStateData {
   final String callId, peerUid, peerName, peerPhoto, status;
   final bool isVideo, isIncoming;
@@ -35,6 +37,10 @@ class CallController extends ChangeNotifier {
   bool isMuted = false, isSpeakerOn = true, isCameraOff = false;
   Duration callDuration = Duration.zero;
   Timer? _timer;
+  bool isMinimized = false;
+  bool isScreenLightOn = false;
+  double beautyLevel = 0.0;
+  Offset localVideoOffset = const Offset(16, 85);
 
   static const _rtcConfig = {
     'iceServers': [
@@ -282,8 +288,8 @@ _ringtonePlayer.play(
   }
 
   Future<void> declineCall(String callId) async {
-    try { await _ringtonePlayer.stop(); } catch (_) {}
     final current = activeCall;
+    _cleanup();
     try {
       await FirebaseFirestore.instance.collection('calls').doc(callId).update({
         'status': 'declined',
@@ -293,7 +299,6 @@ _ringtonePlayer.play(
         await _saveCallLog(current.peerUid, current.isVideo, true);
       }
     } catch (_) {}
-    await _cleanup();
   }
 
   Future<void> endCall([String? callId]) async {
@@ -429,9 +434,71 @@ _ringtonePlayer.play(
     notifyListeners();
   }
 
-  void toggleCamera() {
+  Future<void> toggleCamera() async {
+    if (activeCall != null && !activeCall!.isVideo) {
+      final granted = await _requestCallPermissions(true);
+      if (!granted) return;
+      final videoStream = await navigator.mediaDevices.getUserMedia({
+        'video': {'facingMode': 'user', 'width': {'ideal': 1280}, 'height': {'ideal': 720}},
+      });
+      final vTrack = videoStream.getVideoTracks().first;
+      _localStream?.addTrack(vTrack);
+      localRenderer.srcObject = _localStream;
+      if (_pc != null && _localStream != null) {
+        await _pc!.addTrack(vTrack, _localStream!);
+        final offer = await _pc!.createOffer({'offerToReceiveAudio': true, 'offerToReceiveVideo': true});
+        await _pc!.setLocalDescription(offer);
+        await FirebaseFirestore.instance.collection('calls').doc(activeCall!.callId).update({
+          'isVideo': true,
+          'offer': {'sdp': offer.sdp, 'type': offer.type},
+        });
+      }
+      activeCall = CallStateData(
+        callId: activeCall!.callId,
+        peerUid: activeCall!.peerUid,
+        peerName: activeCall!.peerName,
+        peerPhoto: activeCall!.peerPhoto,
+        isVideo: true,
+        isIncoming: activeCall!.isIncoming,
+        status: activeCall!.status,
+      );
+      isCameraOff = false;
+      isSpeakerOn = true;
+      await Helper.setSpeakerphoneOn(true);
+      notifyListeners();
+      return;
+    }
     isCameraOff = !isCameraOff;
     _localStream?.getVideoTracks().forEach((t) => t.enabled = !isCameraOff);
+    notifyListeners();
+  }
+
+  void setMinimized(bool val) {
+    isMinimized = val;
+    notifyListeners();
+  }
+
+  void updateLocalVideoOffset(Offset delta, Size screenSize) {
+    final dx = (localVideoOffset.dx + delta.dx).clamp(8.0, screenSize.width - 118.0);
+    final dy = (localVideoOffset.dy + delta.dy).clamp(40.0, screenSize.height - 230.0);
+    localVideoOffset = Offset(dx, dy);
+    notifyListeners();
+  }
+
+  Future<void> toggleScreenLight() async {
+    isScreenLightOn = !isScreenLightOn;
+    try {
+      if (isScreenLightOn) {
+        await ScreenBrightness().setApplicationScreenBrightness(1.0);
+      } else {
+        await ScreenBrightness().resetApplicationScreenBrightness();
+      }
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  void setBeautyLevel(double val) {
+    beautyLevel = val.clamp(0.0, 100.0);
     notifyListeners();
   }
 
@@ -444,6 +511,10 @@ _ringtonePlayer.play(
     if (_disposing) return;
     _disposing = true;
     try {
+      isMinimized = false;
+      isScreenLightOn = false;
+      beautyLevel = 0.0;
+      try { ScreenBrightness().resetApplicationScreenBrightness(); } catch (_) {}
       _timer?.cancel();
       _timer = null;
       await _docSub?.cancel();
@@ -579,109 +650,224 @@ class _CallOverlayWrapperState extends State<CallOverlayWrapper> {
                   ),
                 ),
               ),
-            if (call != null && (!call.isIncoming || call.status != 'ringing'))
-              Material(
-                color: const Color(0xFF101014),
-                child: Stack(fit: StackFit.expand, children: [
-                  if (call.isVideo && call.status == 'connected')
-                    RTCVideoView(ctrl.remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
-                  else
-                    Container(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xFFF39C6B), Color(0xFFE07A4F), Color(0xFFD96B43)],
+            if (call != null && (!call.isIncoming || call.status != 'ringing') && ctrl.isMinimized)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 8,
+              left: 16,
+              right: 16,
+              child: GestureDetector(
+                onTap: () => ctrl.setMinimized(false),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00C853),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.call, color: Colors.white, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Running Call • ${call.peerName} (${_fmt(ctrl.callDuration)})',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      const Text('Return', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (call != null && (!call.isIncoming || call.status != 'ringing') && !ctrl.isMinimized)
+            Material(
+              color: const Color(0xFF101014),
+              child: Stack(fit: StackFit.expand, children: [
+                if (call.isVideo && call.status == 'connected')
+                  RTCVideoView(ctrl.remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
+                else
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFF39C6B), Color(0xFFE07A4F), Color(0xFFC85A32)],
+                      ),
                     ),
-                  SafeArea(
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.arrow_back, color: Colors.white, size: 24),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                call.peerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
-                              ),
+                  ),
+                if (ctrl.beautyLevel > 0 && call.isVideo)
+                  IgnorePointer(
+                    child: Container(
+                      color: Color.fromRGBO(255, 224, 210, (ctrl.beautyLevel / 100) * 0.22),
+                    ),
+                  ),
+                if (ctrl.isScreenLightOn)
+                  IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.white.withOpacity(0.92), width: 22),
+                      ),
+                    ),
+                  ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => ctrl.setMinimized(true),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: const BoxDecoration(color: Colors.black38, shape: BoxShape.circle),
+                              child: const Icon(Icons.arrow_back, color: Colors.white, size: 22),
                             ),
-                            if (call.isVideo && call.status == 'connected')
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
-                                child: Text(_fmt(ctrl.callDuration), style: const TextStyle(color: Colors.greenAccent, fontSize: 13)),
-                              ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              call.peerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          if (call.isVideo && call.status == 'connected')
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(12)),
+                              child: Text(_fmt(ctrl.callDuration), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (!call.isVideo || call.status != 'connected')
+                  SafeArea(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircleAvatar(
+                          radius: 56,
+                          backgroundColor: Colors.white24,
+                          backgroundImage: call.peerPhoto.isNotEmpty ? NetworkImage(call.peerPhoto) : null,
+                          child: call.peerPhoto.isEmpty ? const Icon(Icons.person, size: 58, color: Colors.white) : null,
+                        ),
+                        const SizedBox(height: 18),
+                        Text(call.peerName, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 8),
+                        Text(
+                          call.status == 'connected' ? _fmt(ctrl.callDuration) : (call.status == 'ringing' ? 'Ringing...' : 'Calling...'),
+                          style: const TextStyle(color: Colors.white70, fontSize: 15),
+                        ),
+                        const SizedBox(height: 80),
+                      ],
+                    ),
+                  ),
+                if (call.isVideo && !ctrl.isCameraOff)
+                  Positioned(
+                    left: ctrl.localVideoOffset.dx,
+                    top: ctrl.localVideoOffset.dy,
+                    width: 110,
+                    height: 155,
+                    child: GestureDetector(
+                      onPanUpdate: (details) => ctrl.updateLocalVideoOffset(details.delta, MediaQuery.of(context).size),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Container(
+                              color: Colors.black,
+                              child: RTCVideoView(ctrl.localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
+                            ),
+                            if (ctrl.beautyLevel > 0)
+                              Container(color: Color.fromRGBO(255, 224, 210, (ctrl.beautyLevel / 100) * 0.25)),
                           ],
                         ),
                       ),
                     ),
                   ),
-                  if (!call.isVideo || call.status != 'connected')
-                    SafeArea(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          CircleAvatar(
-                            radius: 56,
-                            backgroundColor: Colors.white24,
-                            backgroundImage: call.peerPhoto.isNotEmpty ? NetworkImage(call.peerPhoto) : null,
-                            child: call.peerPhoto.isEmpty ? const Icon(Icons.person, size: 56, color: Colors.white) : null,
-                          ),
-                          const SizedBox(height: 18),
-                          Text(call.peerName, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          Text(
-                            call.status == 'connected' ? _fmt(ctrl.callDuration) : (call.status == 'ringing' ? 'Ringing...' : 'Calling...'),
-                            style: const TextStyle(color: Colors.white70, fontSize: 16),
-                          ),
-                          const SizedBox(height: 80),
-                        ],
-                      ),
-                    ),
-                  if (call.isVideo && !ctrl.isCameraOff)
-                    Positioned(
-                      top: MediaQuery.of(context).padding.top + 54,
-                      right: 16,
-                      width: 110,
-                      height: 155,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(color: Colors.black, child: RTCVideoView(ctrl.localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)),
-                      ),
-                    ),
-                  Positioned(
-                    bottom: MediaQuery.of(context).padding.bottom + 28,
-                    left: 20,
-                    right: 20,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                      decoration: BoxDecoration(color: const Color(0xFF3E2419).withOpacity(0.88), borderRadius: BorderRadius.circular(36)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _btn(ctrl.isCameraOff ? Icons.videocam_off : Icons.videocam, !ctrl.isCameraOff, ctrl.toggleCamera),
-                          _btn(ctrl.isMuted ? Icons.mic_off : Icons.mic, !ctrl.isMuted, ctrl.toggleMute),
-                          if (call.isVideo) _btn(Icons.cameraswitch, true, ctrl.switchCamera),
-                          _btn(ctrl.isSpeakerOn ? Icons.volume_up : Icons.hearing, ctrl.isSpeakerOn, ctrl.toggleSpeaker),
-                          GestureDetector(
-                            onTap: () => ctrl.endCall(call.callId),
-                            child: const CircleAvatar(
-                              radius: 24,
-                              backgroundColor: Color(0xFFFF4500),
-                              child: Icon(Icons.call_end, color: Colors.white, size: 24),
+                Positioned(
+                  bottom: MediaQuery.of(context).padding.bottom + 28,
+                  left: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    decoration: BoxDecoration(color: const Color(0xFF1F2026), borderRadius: BorderRadius.circular(36)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _btn(Icons.more_vert, ctrl.isScreenLightOn || ctrl.beautyLevel > 0, () {
+                          showModalBottomSheet(
+                            context: context,
+                            backgroundColor: const Color(0xFF1F2026),
+                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                            builder: (ctx) => StatefulBuilder(
+                              builder: (ctx, setSheetState) => Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SwitchListTile(
+                                      title: const Text('Screen Light', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                      subtitle: const Text('Brighten screen edge in dark', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                                      secondary: const Icon(Icons.wb_sunny_outlined, color: Colors.amber),
+                                      value: ctrl.isScreenLightOn,
+                                      onChanged: (_) async {
+                                        await ctrl.toggleScreenLight();
+                                        setSheetState(() {});
+                                      },
+                                    ),
+                                    const Divider(color: Colors.white12),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.face_retouching_natural, color: Color(0xFFFE2C55)),
+                                        const SizedBox(width: 12),
+                                        const Text('Beauty / Soft Glow', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                        const Spacer(),
+                                        Text('${ctrl.beautyLevel.round()}%', style: const TextStyle(color: Colors.white70)),
+                                      ],
+                                    ),
+                                    Slider(
+                                      min: 0,
+                                      max: 100,
+                                      activeColor: const Color(0xFFFE2C55),
+                                      value: ctrl.beautyLevel,
+                                      onChanged: (v) {
+                                        ctrl.setBeautyLevel(v);
+                                        setSheetState(() {});
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                          );
+                        }),
+                        _btn(!call.isVideo || ctrl.isCameraOff ? Icons.videocam_off : Icons.videocam, !call.isVideo || ctrl.isCameraOff, ctrl.toggleCamera),
+                        _btn(ctrl.isMuted ? Icons.mic_off : Icons.mic, ctrl.isMuted, ctrl.toggleMute),
+                        if (call.isVideo) _btn(Icons.cameraswitch, false, ctrl.switchCamera),
+                        _btn(ctrl.isSpeakerOn ? Icons.volume_up : Icons.volume_down, !ctrl.isSpeakerOn, ctrl.toggleSpeaker),
+                        GestureDetector(
+                          onTap: () => ctrl.endCall(call.callId),
+                          child: const CircleAvatar(
+                            radius: 24,
+                            backgroundColor: Color(0xFFFF4500),
+                            child: Icon(Icons.call_end, color: Colors.white, size: 22),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
+                ),
+              ]),
+            ),
                 ]),
               ),
           ]),
