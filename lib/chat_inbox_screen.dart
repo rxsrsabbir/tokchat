@@ -862,7 +862,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                   Navigator.push(
                                     context,
                                     _instantRoute(ChatRoomScreen(receiverUid: peerId, receiverName: peerName)),
-                                  );
+                                  ));
                                 }
                               },
                             );
