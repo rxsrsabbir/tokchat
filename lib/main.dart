@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'login_screen.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'chat_inbox_screen.dart';
 import 'call_service.dart';
 
@@ -12,6 +13,13 @@ final ValueNotifier<ThemeMode> appThemeNotifier = ValueNotifier(ThemeMode.light)
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+  await FlutterLocalNotificationsPlugin().initialize(
+    const InitializationSettings(android: androidInit),
+  );
+  await FlutterLocalNotificationsPlugin()
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+      ?.requestNotificationsPermission();
   final prefs = await SharedPreferences.getInstance();
   final savedTheme = prefs.getString('app_theme_mode') ?? 'light';
   if (savedTheme == 'dark') {
