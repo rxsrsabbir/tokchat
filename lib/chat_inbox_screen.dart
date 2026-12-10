@@ -862,7 +862,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                   Navigator.push(
                                     context,
                                     _instantRoute(ChatRoomScreen(receiverUid: peerId, receiverName: peerName)),
-                                  ));
+                                  );
                                 }
                               },
                             );
@@ -870,7 +870,6 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                         );
                       },
                     );
-                   );  
                   },
                 ),
               ),
@@ -880,7 +879,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       },
     );
   }
-}
+    }
+    
 class TikTokUserSearchPage extends StatefulWidget {
   final bool showFollowersOnly;
   const TikTokUserSearchPage({super.key, this.showFollowersOnly = false});
