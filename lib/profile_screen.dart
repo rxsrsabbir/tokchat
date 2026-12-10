@@ -1176,6 +1176,7 @@ class TikTokBlockedAccountsPage extends StatelessWidget {
     );
   }
 }
+}
       class ProfileViewsPage extends StatelessWidget {
   const ProfileViewsPage({Key? key}) : super(key: key);
 
