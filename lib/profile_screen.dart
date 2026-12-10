@@ -1053,7 +1053,7 @@ class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
         ),
       ),
     );
-  
+  }
 
   Widget _themeOptionCard({required String label, required bool isDarkPreview, required bool isSelected, required VoidCallback onTap}) {
     return GestureDetector(
