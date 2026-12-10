@@ -1053,7 +1053,7 @@ class _TikTokDisplaySettingsPageState extends State<TikTokDisplaySettingsPage> {
         ),
       ),
     );
-  
+  }
 
   Widget _themeOptionCard({required String label, required bool isDarkPreview, required bool isSelected, required VoidCallback onTap}) {
     return GestureDetector(
@@ -1176,7 +1176,7 @@ class TikTokBlockedAccountsPage extends StatelessWidget {
     );
   }
 }
-}
+
       class ProfileViewsPage extends StatelessWidget {
   const ProfileViewsPage({Key? key}) : super(key: key);
 
@@ -1227,7 +1227,7 @@ class FollowListPage extends StatelessWidget {
   final String title;
   final bool isFollowers;
 
-  const FollowListPage({Key? key, required this.userId, required this.title, required this.isFollowers} : super(key: key);
+  const FollowListPage({Key? key, required this.userId, required this.title, required this.isFollowers}) : super(key: key);
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser!.uid;
