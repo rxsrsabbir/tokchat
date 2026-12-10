@@ -780,7 +780,7 @@ class _TikTokSettingsPrivacyPageState extends State<TikTokSettingsPrivacyPage> {
 }
 class TikTokEditProfilePage extends StatefulWidget {
   final Map<String, dynamic> userData;
-  const TikTokEditProfilePage({super.key, required this.userData});
+  const TikTokEditProfilePage({Key? key, required this.userData}) : super(key: key);
 
   @override
   State<TikTokEditProfilePage> createState() => _TikTokEditProfilePageState();
