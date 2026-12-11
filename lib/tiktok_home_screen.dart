@@ -79,37 +79,24 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
               margin: 0 !important;
               padding: 0 !important;
             }
-            /* প্রথম চালুর সময় সাইডবার পাশে রেখে ভিডিও যেন অর্ধেক না কাটে */
-            div[data-e2e="nav-side"], aside, nav[aria-label="Primary"] {
-              width: 68px !important;
-              min-width: 68px !important;
-              max-width: 68px !important;
+            /* সাইডবার ভিডিওকে ধাক্কা না দিয়ে ওপরে ভাসমান থাকবে */
+            div[class*="SideNav"], div[class*="Sidebar"], aside, nav[aria-label="Primary"], [data-e2e="nav-side"] {
+              position: fixed !important;
+              top: 0 !important;
+              left: 0 !important;
+              height: 100vh !important;
+              width: 72px !important;
+              background: rgba(0, 0, 0, 0.85) !important;
+              z-index: 99999 !important;
               transition: transform 0.25s ease !important;
-              z-index: 9999 !important;
-              background: #000 !important;
             }
-            main, div[class*="DivMainContainer"], div[class*="DivBodyContainer"] {
-              margin-left: 68px !important;
-              width: calc(100vw - 68px) !important;
-              max-width: calc(100vw - 68px) !important;
-              transition: all 0.25s ease !important;
-            }
-            /* বামদিকে সোয়াইপ করলে সাইডবার ভেতরে ঢুকে ভিডিও ১০০% ফুল স্ক্রিন হবে */
-            body.tc-hide-sidebar div[data-e2e="nav-side"],
+            /* বামদিকে সোয়াইপ করলে সাইডবার ভেতরে লুকিয়ে যাবে */
+            body.tc-hide-sidebar div[class*="SideNav"],
+            body.tc-hide-sidebar div[class*="Sidebar"],
             body.tc-hide-sidebar aside,
-            body.tc-hide-sidebar nav[aria-label="Primary"] {
+            body.tc-hide-sidebar nav[aria-label="Primary"],
+            body.tc-hide-sidebar [data-e2e="nav-side"] {
               transform: translateX(-100%) !important;
-            }
-            body.tc-hide-sidebar main,
-            body.tc-hide-sidebar div[class*="DivMainContainer"],
-            body.tc-hide-sidebar div[class*="DivBodyContainer"] {
-              margin-left: 0px !important;
-              width: 100vw !important;
-              max-width: 100vw !important;
-            }
-            div[data-e2e="recommend-list-item-container"] {
-              width: 100% !important;
-              max-width: 100% !important;
             }
           `;
           document.head.appendChild(st);
@@ -127,17 +114,16 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
             document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
           });
 
-          // টিকটক লোগোর জায়গায় সরাসরি আপনার TokChat লোগো বসানো
+          // টিকটক লোগো (♪) খুঁজে বের করে সেখানে আপনার TokChat লোগো বসানো
           const logoData = "$logoUrl";
           if (logoData && logoData.length > 20) {
-            const sideNav = document.querySelector('[data-e2e="nav-side"]') || document.querySelector('aside') || document.querySelector('nav[aria-label="Primary"]');
-            if (sideNav) {
-              const firstLink = sideNav.querySelector('a');
-              if (firstLink && !firstLink.dataset.tcLogoSet) {
-                firstLink.dataset.tcLogoSet = 'true';
-                firstLink.innerHTML = '<img src="' + logoData + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:8px auto;" />';
+            document.querySelectorAll('a[href="/foryou"], a[href="/"], [data-e2e="tiktok-logo"]').forEach(a => {
+              const r = a.getBoundingClientRect();
+              if (r.top >= 0 && r.top < 90 && r.left >= 0 && r.left < 90 && !a.dataset.tcLogoSet) {
+                a.dataset.tcLogoSet = 'true';
+                a.innerHTML = '<img src="' + logoData + '" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:auto;" />';
               }
-            }
+            });
           }
         }
         cleanUI();
