@@ -61,6 +61,17 @@ jobs:
                   count=1
               )
 
+          if "isCoreLibraryDesugaringEnabled" not in app_gradle:
+              app_gradle = re.sub(
+                  r'(compileOptions\s*\{)',
+                  r'\1\n        isCoreLibraryDesugaringEnabled = true',
+                  app_gradle,
+                  count=1
+              )
+
+          if "desugar_jdk_libs" not in app_gradle:
+              app_gradle += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+
           with open("android/app/build.gradle.kts", "w") as f:
               f.write(app_gradle)
 
