@@ -21,20 +21,22 @@ class VerifiedBadge extends StatelessWidget {
 
     if (assetPath == null) return const SizedBox.shrink();
 
+    final double displaySize = badgeType == 'blue' ? size : size + 2;
+
     Widget img = Image.asset(
       assetPath,
-      width: size,
-      height: size,
+      width: displaySize,
+      height: displaySize,
       fit: BoxFit.contain,
     );
 
     if (badgeType != 'blue') {
       img = ColorFiltered(
         colorFilter: const ColorFilter.matrix(<double>[
-          1, 0, 0, 0, 0,
-          0, 1, 0, 0, 0,
-          0, 0, 1, 0, 0,
-          1.2, 1.2, 1.2, 0, -45,
+          1.35, 0, 0, 0, -25,
+          0, 1.35, 0, 0, -25,
+          0, 0, 1.35, 0, -25,
+          1.4, 1.4, 1.4, 0, -60,
         ]),
         child: img,
       );
