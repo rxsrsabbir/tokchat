@@ -69,54 +69,112 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     final logoUrl = _appLogoBase64;
     final js = '''
       (function() {
+        if (!document.getElementById('tc-layout-style')) {
+          var st = document.createElement('style');
+          st.id = 'tc-layout-style';
+          st.innerHTML = `
+            html, body {
+              background: #000 !important;
+              overflow-x: hidden !important;
+              margin: 0 !important;
+              padding: 0 !important;
+            }
+            /* প্রথম চালুর সময় সাইডবার পাশে রেখে ভিডিও যেন অর্ধেক না কাটে */
+            div[data-e2e="nav-side"], aside, nav[aria-label="Primary"] {
+              width: 68px !important;
+              min-width: 68px !important;
+              max-width: 68px !important;
+              transition: transform 0.25s ease !important;
+              z-index: 9999 !important;
+              background: #000 !important;
+            }
+            main, div[class*="DivMainContainer"], div[class*="DivBodyContainer"] {
+              margin-left: 68px !important;
+              width: calc(100vw - 68px) !important;
+              max-width: calc(100vw - 68px) !important;
+              transition: all 0.25s ease !important;
+            }
+            /* বামদিকে সোয়াইপ করলে সাইডবার ভেতরে ঢুকে ভিডিও ১০০% ফুল স্ক্রিন হবে */
+            body.tc-hide-sidebar div[data-e2e="nav-side"],
+            body.tc-hide-sidebar aside,
+            body.tc-hide-sidebar nav[aria-label="Primary"] {
+              transform: translateX(-100%) !important;
+            }
+            body.tc-hide-sidebar main,
+            body.tc-hide-sidebar div[class*="DivMainContainer"],
+            body.tc-hide-sidebar div[class*="DivBodyContainer"] {
+              margin-left: 0px !important;
+              width: 100vw !important;
+              max-width: 100vw !important;
+            }
+            div[data-e2e="recommend-list-item-container"] {
+              width: 100% !important;
+              max-width: 100% !important;
+            }
+          `;
+          document.head.appendChild(st);
+        }
+
         function fitFullScreen() {
           let meta = document.querySelector('meta[name="viewport"]');
           if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
-          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+          meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
         }
         fitFullScreen();
+
         function cleanUI() {
-          [
-            '[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="DivBottomNav"]',
-            '[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]',
-            '[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]',
-            '[data-e2e="arrow-up"]','[data-e2e="arrow-down"]',
-            '[class*="DivFeedNavigation"]','[class*="FeedNavigation"]',
-            'button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]',
-            '[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavigationButton"]',
-            '[data-e2e*="arrow"]','[aria-label*="previous"]','[aria-label*="next"]'
-          ].forEach(sel => {
-            document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); });
+          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]','[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavArrow"]','[data-e2e*="arrow"]','[aria-label*="previous"]','[aria-label*="next"]'].forEach(sel => {
+            document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
           });
 
+          // টিকটক লোগোর জায়গায় সরাসরি আপনার TokChat লোগো বসানো
           const logoData = "$logoUrl";
-          if (logoData && !document.getElementById('tokchat-collab-badge')) {
-            const sideNav = document.querySelector('[data-e2e="nav-side-container"], [class*="DivSideNavContainer"], aside');
+          if (logoData && logoData.length > 20) {
+            const sideNav = document.querySelector('[data-e2e="nav-side"]') || document.querySelector('aside') || document.querySelector('nav[aria-label="Primary"]');
             if (sideNav) {
-              const badge = document.createElement('div');
-              badge.id = 'tokchat-collab-badge';
-              badge.style.cssText = 'display:flex;flex-direction:column;align-items:center;margin:4px 0 14px 0;z-index:9999;';
-              badge.innerHTML = '<span style="color:#fff;font-size:15px;font-weight:bold;line-height:1;margin-bottom:6px;">×</span>' +
-                '<img src="' + logoData + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;" />';
-              const firstChild = sideNav.firstElementChild;
-              if (firstChild && firstChild.nextSibling) {
-                sideNav.insertBefore(badge, firstChild.nextSibling);
-              } else {
-                sideNav.prepend(badge);
+              const firstLink = sideNav.querySelector('a');
+              if (firstLink && !firstLink.dataset.tcLogoSet) {
+                firstLink.dataset.tcLogoSet = 'true';
+                firstLink.innerHTML = '<img src="' + logoData + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:8px auto;" />';
               }
             }
           }
         }
         cleanUI();
-        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1500);
+
+        if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1000);
+        if (!window.__tcSwipeInit) {
+          window.__tcSwipeInit = true;
+          let sx = 0, sy = 0;
+          document.addEventListener('touchstart', function(e) {
+            if (e.touches.length === 1) {
+              sx = e.touches[0].clientX;
+              sy = e.touches[0].clientY;
+            }
+          }, {passive: true});
+          document.addEventListener('touchend', function(e) {
+            if (e.changedTouches.length === 1) {
+              let dx = e.changedTouches[0].clientX - sx;
+              let dy = e.changedTouches[0].clientY - sy;
+              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                if (dx < 0) {
+                  document.body.classList.add('tc-hide-sidebar');
+                } else {
+                  document.body.classList.remove('tc-hide-sidebar');
+                }
+              }
+            }
+          }, {passive: true});
+        }
+
         if (window.__tcInit) return;
         window.__tcInit = true;
         document.addEventListener('click', function(e) {
-          const btn = e.target.closest('[data-e2e="share-btn"], [data-e2e="share-icon"], [aria-label*="Share"], [class*="Share"]');
+          const btn = e.target.closest('[data-e2e="share-btn"], [data-e2e="share-icon"]');
           if (btn) {
             e.preventDefault(); e.stopPropagation();
             let link = window.location.href;
-            const art = btn.closest('article, [data-e2e="recommend-list-item-container"], [class*="DivItemContainer"]');
+            const art = btn.closest('article, [data-e2e="recommend-list-item-container"]');
             const a = art ? art.querySelector('a[href*="/video/"]') : null;
             if (a && a.href) link = a.href;
             TokChatShare.postMessage(link);
