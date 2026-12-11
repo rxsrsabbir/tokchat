@@ -12,7 +12,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:gal/gal.dart';
 import 'call_service.dart';
 import 'chat_inbox_screen.dart';
-
+import 'verified_badge.dart';
 class ChatRoomScreen extends StatefulWidget {
   final String receiverUid;
   final String receiverName;
@@ -276,12 +276,19 @@ title: GestureDetector(
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          peerName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              peerName,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          VerifiedBadge(badgeType: peerData['badgeType'], size: 16),
+                        ],
                       ),
+                    ),
                     ],
                   ),
                 ),
