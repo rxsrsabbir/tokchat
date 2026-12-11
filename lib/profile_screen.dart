@@ -1181,7 +1181,7 @@ class TikTokBlockedAccountsPage extends StatelessWidget {
 }
 
       class ProfileViewsPage extends StatelessWidget {
-  const ProfileViewsPage({Key? key}) : super(key: key);
+  const ProfileViewsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
