@@ -259,23 +259,31 @@ late final Stream<QuerySnapshot> _messagesStream = FirebaseFirestore.instance.co
             return Scaffold(
               appBar: AppBar(
                 elevation: 0.5,
-                title: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: const Color(0xFFFFF0F3),
-                      backgroundImage: peerPhoto.isNotEmpty ? CachedNetworkImageProvider(peerPhoto) : null,
-                      child: peerPhoto.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55), size: 20) : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        peerName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+title: GestureDetector(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => UserPublicProfilePage(targetUid: widget.receiverUid)),
+                    );
+                  },
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 17,
+                        backgroundColor: const Color(0xFFFFF0F3),
+                        backgroundImage: peerPhoto.isNotEmpty ? CachedNetworkImageProvider(peerPhoto) : null,
+                        child: peerPhoto.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55), size: 20) : null,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          peerName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 actions: [
                   if (!anyBlock) ...[
@@ -601,7 +609,10 @@ late final Stream<QuerySnapshot> _messagesStream = FirebaseFirestore.instance.co
                                 ),
                                 child: TextField(
                                   controller: _msgController,
-                                  decoration: const InputDecoration(hintText: 'Message', border: InputBorder.none),
+                                  textInputAction: TextInputAction.send,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  decoration: const InputDecoration(hintText: 'Message', border: InputBorder.none, isDense: true),
                                   onSubmitted: (val) => _sendMessage(val),
                                 ),
                               ),
