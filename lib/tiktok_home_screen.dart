@@ -39,7 +39,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
-..setUserAgent('Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36')
+..setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
       ..addJavaScriptChannel('TokChatShare', onMessageReceived: (msg) {
         if (msg.message.trim().isNotEmpty) _openShareSheet(msg.message.trim());
       })
@@ -82,7 +82,9 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
             '[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]',
             '[data-e2e="arrow-up"]','[data-e2e="arrow-down"]',
             '[class*="DivFeedNavigation"]','[class*="FeedNavigation"]',
-            'button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]'
+            'button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]',
+            '[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavigationButton"]',
+            '[data-e2e*="arrow"]','[aria-label*="previous"]','[aria-label*="next"]'
           ].forEach(sel => {
             document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display','none','important'); });
           });
