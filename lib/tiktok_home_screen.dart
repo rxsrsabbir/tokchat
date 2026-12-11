@@ -23,9 +23,11 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
   void initState() {
     super.initState();
     isTikTokTabActive.addListener(() {
-      _controller.runJavaScript(isTikTokTabActive.value
-          ? "document.querySelectorAll('video').forEach(v => { v.muted = false; v.play(); });"
-          : "document.querySelectorAll('video, audio').forEach(v => { v.pause(); v.muted = true; });");
+      if (isTikTokTabActive.value) {
+        _controller.runJavaScript("window.__tcPaused = false; document.querySelectorAll('video').forEach(v => { v.muted = false; v.play(); });");
+      } else {
+        _controller.runJavaScript("window.__tcPaused = true; document.querySelectorAll('video, audio').forEach(v => { v.pause(); v.muted = true; });");
+      }
     });
     DefaultAssetBundle.of(context).load('ic_launcher.png').then((data) {
       if (mounted) {
@@ -110,6 +112,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
         fitFullScreen();
 
         function cleanUI() {
+        if (window.__tcPaused) return;
           ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]','[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavArrow"]','[data-e2e*="arrow"]','[aria-label*="previous"]','[aria-label*="next"]'].forEach(sel => {
             document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
           });
