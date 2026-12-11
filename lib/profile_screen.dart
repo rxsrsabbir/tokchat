@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
-  
+  }
 
   @override
   Widget build(BuildContext context) {
