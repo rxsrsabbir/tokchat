@@ -6,9 +6,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'chat_room_screen.dart';
-
+final ValueNotifier<bool> isTikTokTabActive = ValueNotifier<bool>(true);
 class TikTokHomeScreen extends StatefulWidget {
-  const TikTokHomeScreen({super.key});
+  const TikTokHomeScreen({Key? key}) : super(key: key);
   @override
   State<TikTokHomeScreen> createState() => _TikTokHomeScreenState();
 }
@@ -22,6 +22,11 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
   @override
   void initState() {
     super.initState();
+    isTikTokTabActive.addListener(() {
+      _controller.runJavaScript(isTikTokTabActive.value
+          ? "document.querySelectorAll('video').forEach(v => { v.muted = false; v.play(); });"
+          : "document.querySelectorAll('video, audio').forEach(v => { v.pause(); v.muted = true; });");
+    });
     DefaultAssetBundle.of(context).load('ic_launcher.png').then((data) {
       if (mounted) {
         setState(() {
@@ -34,7 +39,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
-      ..setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36')
+..setUserAgent('Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36')
       ..addJavaScriptChannel('TokChatShare', onMessageReceived: (msg) {
         if (msg.message.trim().isNotEmpty) _openShareSheet(msg.message.trim());
       })
@@ -203,7 +208,7 @@ void _openShareSheet(String videoUrl) {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         body: SafeArea(
           child: Stack(children: [
             WebViewWidget(controller: _controller),
