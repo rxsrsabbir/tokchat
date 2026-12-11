@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'main.dart';
 import 'chat_inbox_screen.dart';
-
+import 'verified_badge.dart';
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -217,10 +217,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      name,
-                                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                                    ),
+Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            VerifiedBadge(badgeType: data['badgeType'], size: 20),
+                          ],
+                        ),
                                     const SizedBox(height: 4),
                                     GestureDetector(
                                       onTap: () {
@@ -1212,7 +1220,7 @@ class TikTokBlockedAccountsPage extends StatelessWidget {
                       backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
                       child: photo.isEmpty ? const Icon(Icons.person) : null,
                     ),
-                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    title: Row(children: [Flexible(child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)), VerifiedBadge(badgeType: u['badgeType'], size: 16)]),
                     subtitle: Text((u['username'] ?? '@user').toString()),
                   );
                 },
@@ -1288,7 +1296,7 @@ class FollowListPage extends StatelessWidget {
                             backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
                             child: photo.isEmpty ? const Icon(Icons.person) : null,
                           ),
-                          title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          title: Row(children: [Flexible(child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)), VerifiedBadge(badgeType: u['badgeType'], size: 16)]),
                           subtitle: Text(username),
                           trailing: uid == currentUid
                               ? null
