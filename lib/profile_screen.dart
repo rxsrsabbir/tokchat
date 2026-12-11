@@ -78,29 +78,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Uploading story...')));
     try {
-      final ref = FirebaseStorage.instance
-          .ref()
-          .child('stories')
-          .child('${currentUid}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-      await ref.putFile(File(picked.path));
-      final url = await ref.getDownloadURL();
-      await FirebaseFirestore.instance.collection('stories').add({
+      final url = await uploadToCloudinary(
+        File(picked.path),
+        'story_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      );
+      await FirebaseFirestore.instance.collection('stories').doc(currentUid).set({
         'uid': currentUid,
         'userName': userData['name'] ?? 'User',
         'userPhoto': userData['photoUrl'] ?? '',
         'mediaUrl': url,
         'type': 'image',
+        'text': '',
+        'viewers': [],
         'createdAt': FieldValue.serverTimestamp(),
+        'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(hours: 24))),
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Story posted!')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Story posted! ✅')));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     }
-  }
+  
 
   @override
   Widget build(BuildContext context) {
