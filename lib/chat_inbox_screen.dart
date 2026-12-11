@@ -85,6 +85,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
         onTap: (index) {
           if (_selectedIndex != index) {
             setState(() => _selectedIndex = index);
+            isTikTokTabActive.value = (index == 0);
           }
         },
         items: const [
@@ -1128,6 +1129,152 @@ class _TikTokStoryViewerPageState extends State<TikTokStoryViewerPage> {
             ),
         ],
       ),
+    );
+  }
+}
+class UserPublicProfilePage extends StatefulWidget {
+  final String targetUid;
+  const UserPublicProfilePage({super.key, required this.targetUid});
+
+  @override
+  State<UserPublicProfilePage> createState() => _UserPublicProfilePageState();
+}
+
+class _UserPublicProfilePageState extends State<UserPublicProfilePage> {
+  final String currentUid = FirebaseAuth.instance.currentUser!.uid;
+
+  @override
+  void initState() {
+    super.initState();
+    _recordProfileView();
+  }
+
+  Future<void> _recordProfileView() async {
+    if (widget.targetUid == currentUid) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.targetUid).update({
+        'profileViewers': FieldValue.arrayUnion([currentUid]),
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFollow(bool isFollowing) async {
+    final myRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
+    final targetRef = FirebaseFirestore.instance.collection('users').doc(widget.targetUid);
+    if (isFollowing) {
+      await myRef.update({'following': FieldValue.arrayRemove([widget.targetUid])});
+      await targetRef.update({'followers': FieldValue.arrayRemove([currentUid])});
+    } else {
+      await myRef.update({'following': FieldValue.arrayUnion([widget.targetUid])});
+      await targetRef.update({'followers': FieldValue.arrayUnion([currentUid])});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(widget.targetUid).snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55))));
+        }
+        final data = snap.data!.data() as Map<String, dynamic>? ?? {};
+        final name = (data['name'] ?? 'TokChat User').toString();
+        final username = (data['username'] ?? '@user').toString();
+        final bio = (data['bio'] ?? '').toString();
+        final photoUrl = (data['photoUrl'] ?? '').toString();
+        final coverUrl = (data['coverUrl'] ?? '').toString();
+        final List followers = data['followers'] ?? [];
+        final List following = data['following'] ?? [];
+        final bool isFollowing = followers.contains(currentUid);
+
+        return Scaffold(
+          backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+          appBar: AppBar(title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold))),
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                Container(
+                  height: 150,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.grey.shade900 : Colors.grey.shade300,
+                    image: coverUrl.isNotEmpty
+                        ? DecorationImage(image: CachedNetworkImageProvider(coverUrl), fit: BoxFit.cover)
+                        : null,
+                  ),
+                ),
+                Transform.translate(
+                  offset: const Offset(0, -42),
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 46,
+                        backgroundColor: const Color(0xFFFE2C55),
+                        backgroundImage: photoUrl.isNotEmpty ? CachedNetworkImageProvider(photoUrl) : null,
+                        child: photoUrl.isEmpty ? const Icon(Icons.person, size: 48, color: Colors.white) : null,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Column(
+                            children: [
+                              Text('${following.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                              const Text('Following', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                            ],
+                          ),
+                          Container(height: 24, width: 1, color: Colors.grey.shade400, margin: const EdgeInsets.symmetric(horizontal: 24)),
+                          Column(
+                            children: [
+                              Text('${followers.length}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                              const Text('Followers', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      if (widget.targetUid != currentUid)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isFollowing ? Colors.grey.shade300 : const Color(0xFFFE2C55),
+                                foregroundColor: isFollowing ? Colors.black : Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 11),
+                              ),
+                              onPressed: () => _toggleFollow(isFollowing),
+                              child: Text(isFollowing ? 'Following' : 'Follow', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(width: 10),
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 11)),
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('Message', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      if (bio.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(bio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
