@@ -10,7 +10,7 @@ import 'chat_room_screen.dart';
 import 'profile_screen.dart';
 import 'tiktok_home_screen.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-
+import 'verified_badge.dart';
 Route _instantRoute(Widget page) {
   return PageRouteBuilder(
     pageBuilder: (_, __, ___) => page,
@@ -760,6 +760,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                     ),
                                   ),
+                                  VerifiedBadge(badgeType: uData['badgeType'], size: 16),
                                   if (isStarred)
                                     const Padding(
                                       padding: EdgeInsets.only(left: 4),
@@ -978,7 +979,7 @@ class _TikTokUserSearchPageState extends State<TikTokUserSearchPage> {
                       backgroundImage: photo.isNotEmpty ? CachedNetworkImageProvider(photo) : null,
                       child: photo.isEmpty ? const Icon(Icons.person, color: Color(0xFFFE2C55)) : null,
                     ),
-                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    title: Row(children: [Flexible(child: Text(name, style: const TextStyle(fontWeight: FontWeight.bold), overflow: TextOverflow.ellipsis)), VerifiedBadge(badgeType: uData['badgeType'], size: 16)]),
                     subtitle: Text(username, style: const TextStyle(color: Colors.grey, fontSize: 13)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1216,7 +1217,7 @@ class _UserPublicProfilePageState extends State<UserPublicProfilePage> {
                         child: photoUrl.isEmpty ? const Icon(Icons.person, size: 48, color: Colors.white) : null,
                       ),
                       const SizedBox(height: 10),
-                      Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [Text(name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold)), VerifiedBadge(badgeType: data['badgeType'], size: 20)]),
                       const SizedBox(height: 4),
                       Text(username, style: const TextStyle(color: Colors.grey, fontSize: 14)),
                       const SizedBox(height: 16),
