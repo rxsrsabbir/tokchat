@@ -1230,7 +1230,7 @@ class FollowListPage extends StatelessWidget {
   final String title;
   final bool isFollowers;
 
-  const FollowListPage({Key? key, required this.userId, required this.title, required this.isFollowers}) : super(key: key);
+  const FollowListPage({super.key, required this.userId, required this.title, required this.isFollowers});
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser!.uid;
