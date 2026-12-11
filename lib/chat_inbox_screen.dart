@@ -1134,7 +1134,7 @@ class _TikTokStoryViewerPageState extends State<TikTokStoryViewerPage> {
 }
 class UserPublicProfilePage extends StatefulWidget {
   final String targetUid;
-  const UserPublicProfilePage({super.key, required this.targetUid});
+  const UserPublicProfilePage({Key? key, required this.targetUid}) : super(key: key);
 
   @override
   State<UserPublicProfilePage> createState() => _UserPublicProfilePageState();
