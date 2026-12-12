@@ -120,6 +120,35 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
             });
           }
         }
+        const logoImg = document.querySelector('img[src^="data:image"]');
+          if (logoImg && !window.__tcSwipeReady) {
+            let bar = logoImg.parentElement;
+            for (let i = 0; i < 6 && bar; i++) {
+              const r = bar.getBoundingClientRect();
+              if (r.height > window.innerHeight * 0.6 && r.width < 120) {
+                window.__tcLeftBar = bar;
+                bar.style.transition = 'transform 0.25s ease';
+                break;
+              }
+              bar = bar.parentElement;
+            }
+            if (window.__tcLeftBar) {
+              window.__tcSwipeReady = true;
+              let sx = 0, sy = 0;
+              document.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+              }, {passive: true, capture: true});
+              document.addEventListener('touchend', e => {
+                if (e.changedTouches.length === 1 && window.__tcLeftBar) {
+                  let dx = e.changedTouches[0].clientX - sx;
+                  let dy = e.changedTouches[0].clientY - sy;
+                  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    window.__tcLeftBar.style.transform = dx < 0 ? 'translateX(-110%)' : 'translateX(0%)';
+                  }
+                }
+              }, {passive: true, capture: true});
+            }
+          }
         cleanUI();
 
         if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1000);
@@ -227,7 +256,13 @@ void _openShareSheet(String videoUrl) {
         resizeToAvoidBottomInset: true,
         body: SafeArea(
           child: Stack(children: [
-            WebViewWidget(controller: _controller),
+            ValueListenableBuilder<bool>(
+            valueListenable: isTikTokTabActive,
+            builder: (context, isActive, _) {
+              if (!isActive) return const SizedBox.shrink();
+              return WebViewWidget(controller: _controller);
+            },
+          ), 
             if (_isLoading) const Center(child: CircularProgressIndicator(color: Color(0xFFFE2C55))),
             Positioned(
               top: 8,
