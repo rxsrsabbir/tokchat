@@ -89,6 +89,10 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
           let meta = document.querySelector('meta[name="viewport"]');
           if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
           meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes';
+          if (!window.__tcScrolledInitial) {
+            window.__tcScrolledInitial = true;
+            setTimeout(() => window.scrollTo({ left: 72, behavior: 'instant' }), 600);
+          }
         }
         fitFullScreen();
 
@@ -103,14 +107,15 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
           // টিকটকের মিউজিক-নোট লোগো (♪) খুঁজে বের করে ঠিক ওখানেই আপনার TokChat লোগো বসানো
           const logoData = "$logoUrl";
           if (logoData && logoData.length > 20) {
-            document.querySelectorAll('a[href="/foryou"], a[href="/"], [data-e2e="tiktok-logo"]').forEach(a => {
-              const svg = a.querySelector('svg');
-              if (svg && !a.dataset.tcLogoSet) {
-                const r = a.getBoundingClientRect();
-                if (r.top >= 0 && r.top < 120) {
-                  a.dataset.tcLogoSet = 'true';
-                  a.innerHTML = '<img src="' + logoData + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:auto;" />';
-                }
+            document.querySelectorAll('svg').forEach(svg => {
+              const r = svg.getBoundingClientRect();
+              const absLeft = r.left + window.scrollX;
+              if (r.top >= 5 && r.top < 85 && absLeft >= 5 && absLeft < 85 && r.width >= 20 && r.width <= 55 && !svg.dataset.tcLogoSet) {
+                svg.dataset.tcLogoSet = 'true';
+                const img = document.createElement('img');
+                img.src = logoData;
+                img.style.cssText = 'width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:auto;';
+                svg.parentNode.replaceChild(img, svg);
               }
             });
           }
