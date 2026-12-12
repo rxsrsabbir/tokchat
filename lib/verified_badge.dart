@@ -21,30 +21,16 @@ class VerifiedBadge extends StatelessWidget {
 
     if (assetPath == null) return const SizedBox.shrink();
 
-    final double displaySize = badgeType == 'blue' ? size : size + 2;
-
-    Widget img = Image.asset(
-      assetPath,
-      width: displaySize,
-      height: displaySize,
-      fit: BoxFit.contain,
-    );
-
-    if (badgeType != 'blue') {
-      img = ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          1.35, 0, 0, 0, -25,
-          0, 1.35, 0, 0, -25,
-          0, 0, 1.35, 0, -25,
-          1.4, 1.4, 1.4, 0, -60,
-        ]),
-        child: img,
-      );
-    }
+    final double displaySize = badgeType == 'blue' ? size : size + 3;
 
     return Padding(
       padding: const EdgeInsets.only(left: 4),
-      child: img,
+      child: Image.asset(
+        assetPath,
+        width: displaySize,
+        height: displaySize,
+        fit: BoxFit.contain,
+      ),
     );
   }
 }
