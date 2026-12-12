@@ -103,7 +103,18 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
               document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
             } catch (_) {}
           });
-
+const vw = window.innerWidth, vh = window.innerHeight;
+          document.querySelectorAll('button, div[role="button"]').forEach(btn => {
+            const r = btn.getBoundingClientRect(), st = window.getComputedStyle(btn);
+            if (r.width >= 28 && r.width <= 60 && Math.abs(r.width - r.height) <= 6 &&
+                r.right >= vw - 80 && r.top >= vh * 0.25 && r.bottom <= vh * 0.65 &&
+                (st.borderRadius.includes('50%') || parseFloat(st.borderRadius) >= 14)) {
+              btn.style.setProperty('display', 'none', 'important');
+              if (btn.parentElement && btn.parentElement.children.length <= 2) {
+                btn.parentElement.style.setProperty('display', 'none', 'important');
+              }
+            }
+          });
           // টিকটকের মিউজিক-নোট লোগো (♪) খুঁজে বের করে ঠিক ওখানেই আপনার TokChat লোগো বসানো
           const logoData = "$logoUrl";
           if (logoData && logoData.length > 20) {
@@ -119,7 +130,7 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
               }
             });
           }
-        }
+        
    // বামপাশের মেনু কলামটি ধরা এবং বাম-ডান সোয়াইপে ভেতরে-বাইরে নেওয়া
           const logoImg = document.querySelector('img[src^="data:image"]');
           if (logoImg) {
