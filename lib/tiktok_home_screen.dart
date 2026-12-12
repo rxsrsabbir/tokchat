@@ -77,28 +77,9 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
           st.innerHTML = `
             html, body {
               background: #000 !important;
-              overflow-x: hidden !important;
               margin: 0 !important;
               padding: 0 !important;
-            }
-            /* সাইডবার ভিডিওকে ধাক্কা না দিয়ে ওপরে ভাসমান থাকবে */
-            div[class*="SideNav"], div[class*="Sidebar"], aside, nav[aria-label="Primary"], [data-e2e="nav-side"] {
-              position: fixed !important;
-              top: 0 !important;
-              left: 0 !important;
-              height: 100vh !important;
-              width: 72px !important;
-              background: rgba(0, 0, 0, 0.85) !important;
-              z-index: 99999 !important;
-              transition: transform 0.25s ease !important;
-            }
-            /* বামদিকে সোয়াইপ করলে সাইডবার ভেতরে লুকিয়ে যাবে */
-            body.tc-hide-sidebar div[class*="SideNav"],
-            body.tc-hide-sidebar div[class*="Sidebar"],
-            body.tc-hide-sidebar aside,
-            body.tc-hide-sidebar nav[aria-label="Primary"],
-            body.tc-hide-sidebar [data-e2e="nav-side"] {
-              transform: translateX(-100%) !important;
+              overflow-x: auto !important;
             }
           `;
           document.head.appendChild(st);
@@ -112,19 +93,24 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
         fitFullScreen();
 
         function cleanUI() {
-        if (window.__tcPaused) return;
-          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]','[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavArrow"]','[data-e2e*="arrow"]','[aria-label*="previous"]','[aria-label*="next"]'].forEach(sel => {
-            document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
+          if (window.__tcPaused) return;
+          ['[data-e2e="bottom-nav"]','nav[role="navigation"]','[class*="BottomNav"]','[class*="BottomBar"]','[class*="TabBar"]','[data-e2e="launch-app-btn"]','[class*="DivOpenAppBanner"]','[data-e2e="arrow-up"]','[data-e2e="arrow-down"]','[class*="DivFeedNavigation"]','[class*="FeedNavigation"]','button[aria-label="Go to previous video"]','button[aria-label="Go to next video"]','[class*="DivArrow"]','[class*="ArrowButton"]','[class*="NavArrow"]','[data-e2e*="arrow"]','aria-label*="previous"','aria-label*="next"'].forEach(sel => {
+            try {
+              document.querySelectorAll(sel).forEach(el => { el.style.setProperty('display', 'none', 'important'); });
+            } catch (_) {}
           });
 
-          // টিকটক লোগো (♪) খুঁজে বের করে সেখানে আপনার TokChat লোগো বসানো
+          // টিকটকের মিউজিক-নোট লোগো (♪) খুঁজে বের করে ঠিক ওখানেই আপনার TokChat লোগো বসানো
           const logoData = "$logoUrl";
           if (logoData && logoData.length > 20) {
             document.querySelectorAll('a[href="/foryou"], a[href="/"], [data-e2e="tiktok-logo"]').forEach(a => {
-              const r = a.getBoundingClientRect();
-              if (r.top >= 0 && r.top < 90 && r.left >= 0 && r.left < 90 && !a.dataset.tcLogoSet) {
-                a.dataset.tcLogoSet = 'true';
-                a.innerHTML = '<img src="' + logoData + '" style="width:38px;height:38px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:auto;" />';
+              const svg = a.querySelector('svg');
+              if (svg && !a.dataset.tcLogoSet) {
+                const r = a.getBoundingClientRect();
+                if (r.top >= 0 && r.top < 120) {
+                  a.dataset.tcLogoSet = 'true';
+                  a.innerHTML = '<img src="' + logoData + '" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid #fe2c55;display:block;margin:auto;" />';
+                }
               }
             });
           }
@@ -132,30 +118,6 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
         cleanUI();
 
         if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1000);
-        if (!window.__tcSwipeInit) {
-          window.__tcSwipeInit = true;
-          let sx = 0, sy = 0;
-          document.addEventListener('touchstart', function(e) {
-            if (e.touches.length === 1) {
-              sx = e.touches[0].clientX;
-              sy = e.touches[0].clientY;
-            }
-          }, {passive: true});
-          document.addEventListener('touchend', function(e) {
-            if (e.changedTouches.length === 1) {
-              let dx = e.changedTouches[0].clientX - sx;
-              let dy = e.changedTouches[0].clientY - sy;
-              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-                if (dx < 0) {
-                  document.body.classList.add('tc-hide-sidebar');
-                } else {
-                  document.body.classList.remove('tc-hide-sidebar');
-                }
-              }
-            }
-          }, {passive: true});
-        }
-
         if (window.__tcInit) return;
         window.__tcInit = true;
         document.addEventListener('click', function(e) {
