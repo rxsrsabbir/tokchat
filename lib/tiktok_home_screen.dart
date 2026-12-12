@@ -120,51 +120,56 @@ class _TikTokHomeScreenState extends State<TikTokHomeScreen> {
             });
           }
         }
-        const logoImg = document.querySelector('img[src^="data:image"]');
-          if (logoImg && !window.__tcSwipeReady) {
+   // বামপাশের মেনু কলামটি ধরা এবং বাম-ডান সোয়াইপে ভেতরে-বাইরে নেওয়া
+          const logoImg = document.querySelector('img[src^="data:image"]');
+          if (logoImg) {
             let bar = logoImg.parentElement;
-            for (let i = 0; i < 6 && bar; i++) {
+            for (let i = 0; i < 8 && bar; i++) {
               const r = bar.getBoundingClientRect();
-              if (r.height > window.innerHeight * 0.6 && r.width < 120) {
+              if (r.left <= 15 && r.width >= 45 && r.width <= 110 && r.height > 200) {
                 window.__tcLeftBar = bar;
                 bar.style.transition = 'transform 0.25s ease';
                 break;
               }
               bar = bar.parentElement;
             }
-            if (window.__tcLeftBar) {
-              window.__tcSwipeReady = true;
-              let sx = 0, sy = 0;
-              document.addEventListener('touchstart', e => {
-                if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
-              }, {passive: true, capture: true});
-              document.addEventListener('touchend', e => {
-                if (e.changedTouches.length === 1 && window.__tcLeftBar) {
-                  let dx = e.changedTouches[0].clientX - sx;
-                  let dy = e.changedTouches[0].clientY - sy;
-                  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                    window.__tcLeftBar.style.transform = dx < 0 ? 'translateX(-110%)' : 'translateX(0%)';
+          }
+          if (!window.__tcSwipeReady) {
+            window.__tcSwipeReady = true;
+            let sx = 0, sy = 0;
+            document.addEventListener('touchstart', e => {
+              if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+            }, {passive: true, capture: true});
+            document.addEventListener('touchend', e => {
+              if (e.changedTouches.length === 1 && window.__tcLeftBar) {
+                let dx = e.changedTouches[0].clientX - sx;
+                let dy = e.changedTouches[0].clientY - sy;
+                if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+                  if (dx < 0) {
+                    window.__tcLeftBar.style.transform = 'translateX(-110%)';
+                    window.__tcLeftBar.style.width = '0px';
+                    window.__tcLeftBar.style.overflow = 'hidden';
+                  } else {
+                    window.__tcLeftBar.style.width = '';
+                    window.__tcLeftBar.style.overflow = '';
+                    window.__tcLeftBar.style.transform = 'translateX(0%)';
                   }
                 }
-              }, {passive: true, capture: true});
-            }
+              }
+            }, {passive: true, capture: true});
+
+            // TikTok সার্চ বারে চাপ দিলে পেছনের ভিডিও পজ করে কিবোর্ড ফাস্ট করা
+            document.addEventListener('focusin', e => {
+              if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+                document.querySelectorAll('video').forEach(v => v.pause());
+              }
+            }, true);
           }
+        }
+
         cleanUI();
 
         if (!window.__tcTimer) window.__tcTimer = setInterval(cleanUI, 1000);
-        if (window.__tcInit) return;
-        window.__tcInit = true;
-        document.addEventListener('click', function(e) {
-          const btn = e.target.closest('[data-e2e="share-btn"], [data-e2e="share-icon"]');
-          if (btn) {
-            e.preventDefault(); e.stopPropagation();
-            let link = window.location.href;
-            const art = btn.closest('article, [data-e2e="recommend-list-item-container"]');
-            const a = art ? art.querySelector('a[href*="/video/"]') : null;
-            if (a && a.href) link = a.href;
-            TokChatShare.postMessage(link);
-          }
-        }, true);
       })();
     ''';
     try { await _controller.runJavaScript(js); } catch (_) {}
